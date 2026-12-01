@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.0] - 2026-12-01
+
+- The README is now a quick start and a usage guide, with the development and
+  security details moved to their own documents.
+
 ## [0.1.1] - 2026-11-26
 
 - The README is now a short quick start and a guide to the settings.
