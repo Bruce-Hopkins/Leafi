@@ -71,7 +71,8 @@ A run's files are in
 
 ## Trust
 
-The plugin is marked `trust: untrusted`, so Hermes asks before the two tools
-that change state, `start_run` and `cancel_run`; the rest are read-only. That
+The plugin is marked `trust: untrusted`, so Hermes asks before the three tools
+that change state, `start_run`, `resume_run` and `cancel_run`; the rest are
+read-only. That
 is a confirmation, not a sandbox: once started, a flow can do whatever its
 permissions allow. See [`SECURITY.md`](../SECURITY.md).

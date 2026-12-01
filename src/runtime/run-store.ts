@@ -4,6 +4,14 @@ import path from 'node:path';
 import type { RuntimeConfig } from '../config/runtime-config';
 import { childPath } from '../domain/paths';
 import type { Graph, Run, RunEvent, RunSource } from '../domain/types';
+import type { RunOwner } from './run-owner';
+import type { RunProgress } from './run-progress';
+
+/** The text one node was given on one pass, as it was saved. */
+export interface SavedNodeInput {
+  pass: number;
+  text: string;
+}
 
 /** Run records hold inputs, outputs, tool calls and email excerpts: owner-only. */
 export const PRIVATE_DIR_MODE = 0o700;
@@ -49,6 +57,83 @@ export class RunStore {
     await this.writeJson(this.runFile(run.id), run);
   }
 
+  /**
+   * The flow exactly as it ran, written when the run starts. Editing your own
+   * flow later cannot change what a resume runs.
+   */
+  async writeFlow(runId: string, graph: Graph): Promise<void> {
+    await this.writeJson(path.join(this.runDir(runId), 'flow.json'), graph);
+  }
+
+  async readFlow(runId: string): Promise<Graph | null> {
+    const stored = await this.readJson<Graph>(path.join(this.runDir(runId), 'flow.json'));
+    return stored && Array.isArray(stored.nodes) && Array.isArray(stored.edges) ? stored : null;
+  }
+
+  /** The run's to-do list, rewritten safely after every change. */
+  async writeProgress(progress: RunProgress): Promise<void> {
+    await this.writeJson(path.join(this.runDir(progress.runId), 'progress.json'), progress);
+  }
+
+  async readProgress(runId: string): Promise<RunProgress | null> {
+    return this.readJson<RunProgress>(path.join(this.runDir(runId), 'progress.json'));
+  }
+
+  /** The exact text a node was given, saved when it starts so a resume can give it the same. */
+  async writeNodeInput(runId: string, nodeId: string, pass: number, text: string): Promise<void> {
+    const file = this.nodeInputFile(runId, nodeId);
+    await this.writeJson(file, { nodeId, pass, savedAt: new Date().toISOString(), text });
+  }
+
+  /** Every saved node input of a run, keyed by node id: what a resume hands back. */
+  async readNodeInputs(runId: string): Promise<Record<string, SavedNodeInput>> {
+    const dir = path.join(this.runDir(runId), 'inputs');
+    const inputs: Record<string, SavedNodeInput> = {};
+    for (const entry of await this.readdir(dir)) {
+      if (!entry.endsWith('.json')) {
+        continue;
+      }
+      const saved = await this.readJson<{ nodeId?: unknown; pass?: unknown; text?: unknown }>(path.join(dir, entry));
+      if (typeof saved?.text !== 'string' || typeof saved.nodeId !== 'string') {
+        continue;
+      }
+      inputs[saved.nodeId] = { pass: typeof saved.pass === 'number' ? saved.pass : 1, text: saved.text };
+    }
+    return inputs;
+  }
+
+  private nodeInputFile(runId: string, nodeId: string): string {
+    const file = childPath(path.join(this.runDir(runId), 'inputs'), `${nodeId}.json`);
+    if (!file) {
+      throw new Error(`Invalid node id "${nodeId}".`);
+    }
+    return file;
+  }
+
+  async readOwner(runId: string): Promise<RunOwner | null> {
+    const owner = await this.readJson<RunOwner>(path.join(this.runDir(runId), 'owner.json'));
+    return owner && typeof owner.pid === 'number' ? owner : null;
+  }
+
+  /**
+   * Records who is working on a run. `exclusive` is how a resume claims an
+   * earlier run: the write fails rather than replacing another claim.
+   */
+  async writeOwner(runId: string, owner: RunOwner, options: { exclusive?: boolean } = {}): Promise<void> {
+    const file = path.join(this.runDir(runId), 'owner.json');
+    const text = `${JSON.stringify(owner, null, 2)}\n`;
+    await fs.mkdir(path.dirname(file), { recursive: true, mode: PRIVATE_DIR_MODE });
+    if (!options.exclusive) {
+      await this.writeJson(file, owner);
+      return;
+    }
+    await fs.writeFile(file, text, { encoding: 'utf8', mode: PRIVATE_FILE_MODE, flag: 'wx' });
+  }
+
+  async clearOwner(runId: string): Promise<void> {
+    await fs.rm(path.join(this.runDir(runId), 'owner.json'), { force: true });
+  }
+
   async readRun(id: string): Promise<Run | null> {
     const dir = childPath(this.config.runsDir, id);
     return dir ? this.readJson<Run>(path.join(dir, 'meta.json')) : null;
@@ -92,7 +177,11 @@ export class RunStore {
   }
 
   private runFile(id: string): string {
-    return path.join(this.requireContained(this.config.runsDir, id), 'meta.json');
+    return path.join(this.runDir(id), 'meta.json');
+  }
+
+  private runDir(id: string): string {
+    return this.requireContained(this.config.runsDir, id);
   }
 
   /** A run id names a directory below `root`; anything that resolves elsewhere is not a run. */

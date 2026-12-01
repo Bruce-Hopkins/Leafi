@@ -2,6 +2,7 @@
 import path from 'node:path';
 import { FlowLibrary } from '../app/flow-library';
 import { FlowService } from '../app/flow-service';
+import { ResumeService } from '../app/resume-service';
 import { RunService } from '../app/run-service';
 import { disableImplicitTracing, loadEnvironment } from '../config/env';
 import { adoptLegacyEnv } from '../config/legacy-names';
@@ -39,7 +40,7 @@ Installed, this is ~/.leafi/server.mjs, and the installer links the
 leafi command to it; from a clone, it is leafi-mcp.
 
 Usage:
-  leafi <validate|schema|graph|run|runs|providers> [flags]
+  leafi <validate|schema|graph|run|resume|runs|providers> [flags]
                       Work with flows; "leafi <command> --help"
                       shows each command's flags.
   leafi --transport stdio [--env-file <path>] [--data-dir <path>] [--no-env]
@@ -154,6 +155,7 @@ function buildContext(args: McpArgs, settingsFile: string | undefined): McpConte
     error: (message) => logger.error(message),
   });
   const runs = new RunService(config, store, executor, email);
+  const resumes = new ResumeService(config, store, executor, email);
   const policy = readMcpPolicy(config);
 
   return {
@@ -161,7 +163,8 @@ function buildContext(args: McpArgs, settingsFile: string | undefined): McpConte
     flows: new FlowService(),
     library: new FlowLibrary(config),
     runs,
-    runManager: new RunManager(runs, store, policy),
+    resumes,
+    runManager: new RunManager(runs, resumes, store, policy),
     store,
     providers: new ProviderService(config),
     policy,

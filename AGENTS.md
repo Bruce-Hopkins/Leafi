@@ -430,13 +430,14 @@ logs go to stderr because stdout carries JSON-RPC.
 | `render_flow` | A drawing; `format` is `ascii`, `mermaid` or `dot`. |
 | `list_providers` | The providers whose keys are set, with their models. |
 | `start_run` | The run, with its `id`, `flowFile` and `delivery`; the run continues in the background. |
+| `resume_run` | Continue a saved run: `{ runId, fromNodeId?, onlyNodeId?, freshWorkspace? }`, answered as `start_run` is plus `resumedFrom`. The flow comes from the copy saved with the run. |
 | `list_flows` | Every saved flow, newest first: `name`, `file`, `nodes`, `savedAt`. |
 | `get_flow` | One saved flow's document and file, by `name`. |
-| `get_run` | `status`, `outputs`, `personOutput`, `usage`, `costUsd`, `jobs`, `error`. |
+| `get_run` | `status`, `outputs`, `personOutput`, `usage`, `costUsd`, `jobs`, `error`, plus `resumable` (with `resumableReason`), `resumedFrom` and `progress` (last node, settled, pending). |
 | `wait_run` | Held open until the run finishes (`until: "node"`: until a node finishes), then `finished`, `timedOut`, `nextSeq`, the milestones and the run as `get_run` returns it. |
 | `get_run_events` | Events with `seq >= afterSeq` (`limit` 100 by default, at most 500); `reasoning: true` adds reasoning text. |
 | `cancel_run` | Whether an in-flight run was cancelled. |
-| `list_runs` | Recent runs, newest first (`limit` 20 by default, at most 100). |
+| `list_runs` | Recent runs, newest first (`limit` 20 by default, at most 100), each with `resumable`, and `stale` when a dead process left it running. |
 
 The flow tools take exactly one of `flow` (the document) or `flowPath`, and
 `flowPath` works only while `LEAFI_ALLOW_FLOW_PATHS` is true. The
@@ -539,3 +540,39 @@ user never saw is a flow the user cannot correct. Drawing is free and names each
 node's model, so it also carries the node → model mapping. Before spending
 tokens, state that mapping and the minimum tokens the flow implies, and get the
 user's agreement. Run only with their permission.
+
+## Continuing a run that stopped
+
+A saved run can be continued where it stopped. It is a new run that points back
+at the old one (`resumedFrom`), so the earlier attempt keeps its own log, its
+own outputs and its own cost.
+
+- `get_run` says whether the run can be resumed (`resumable`, with
+  `resumableReason` when not), which run it continued (`resumedFrom`), and where
+  it stopped (`progress.lastNodeId`, plus the nodes settled and still pending).
+  `list_runs` marks every run the same way, and marks a run left `running` by a
+  process that stopped as `stale`: it will never finish, and resuming takes it
+  over.
+- `resume_run { runId, fromNodeId?, onlyNodeId?, freshWorkspace? }` continues it.
+  The flow comes from the copy saved with the run, so there is no flow argument
+  and `LEAFI_ALLOW_FLOW_PATHS` plays no part. The result is what `start_run`
+  returns, plus `resumedFrom`: follow `delivery` the same way.
+- **Offer, then wait.** After a run fails or is cancelled, say which node
+  stopped and with what error, say what continuing would re-run and that only
+  the unsettled nodes cost money, and start the resume only when the person
+  agrees. This is a rule, not a suggestion.
+- **Do not claim continuity.** A node that runs again starts a fresh
+  conversation with the input it had the first time. Nothing picks up a node
+  mid-sentence, and a person must not be told it did.
+- `onlyNodeId` completes that one node and stops: the nodes after it never run,
+  so `personOutput` may be absent. `fromNodeId` re-runs that node and everything
+  after it.
+- A resume costs what the new run costs; the kept attempt's cost stays on the
+  old run. Quote a total by adding the chain, never by presenting the last
+  attempt as the whole price.
+- There is no `force` in the tool. When another process is still running the
+  run, `resume_run` refuses and points at `cancel_run`; only a person, from the
+  CLI (`leafi resume <id> --force`), can override that.
+- A resume cannot pick up an edited prompt. If the flow itself was wrong, fix
+  the flow and start a new run: resuming is for continuing work, not for
+  patching a flow in place.

@@ -1,5 +1,6 @@
 import { forwardIncoming, isLoopEdge, loopRegion, outgoingEdges } from '../domain/graph-utils';
 import type { AgentNode, Graph, GraphEdge } from '../domain/types';
+import type { ProgressSnapshot, ProgressStatus } from '../runtime/run-progress';
 import { takenOutgoing } from './routing';
 import { emptyRunState, type RunState } from './run-state';
 
@@ -23,15 +24,39 @@ export interface GraphRuntime {
   runNode(node: AgentNode, state: RunState, signal: AbortSignal): Promise<NodeResult>;
   onEdgeTaken(sourceId: string, targetId: string, branch?: string, use?: EdgeUse): Promise<void>;
   onNodeSkipped(node: AgentNode): Promise<void>;
+  /** The scheduler's state after a change, so a run that stops can be picked up later. */
+  onProgress(snapshot: ProgressSnapshot): Promise<void>;
+}
+
+/**
+ * Where a resumed run starts: the settled work of an earlier attempt, so only
+ * the nodes that did not finish run again.
+ */
+export interface ResumeSeed {
+  state: RunState;
+  /** Nodes that already settled, and how. `held` is left as it stood without running. */
+  settled: Record<string, 'done' | 'skipped' | 'held'>;
+  /** How each unlimited edge was already resolved, by edge id. */
+  edges: Record<string, 'taken' | 'dead'>;
+  /** Nodes that run whatever their incoming edges say (`--from`, `--only`). */
+  forceRun?: string[];
+  /** The record's own per-node status, carried into the new run's to-do list. */
+  nodes: Record<string, ProgressStatus>;
+  /** The node the earlier attempt reached last. */
+  lastNodeId?: string;
 }
 
 export interface RunGraphOptions {
   input: string;
   /** Nodes that may run at once. */
   maxConcurrency: number;
+  /** Start from a resumed run's settled work instead of from nothing. */
+  resume?: ResumeSeed;
+  /** End the run once one of these nodes settles (a resume scoped to one node). */
+  stopAfter?: readonly string[];
 }
 
-type Status = 'pending' | 'running' | 'done';
+type Status = 'pending' | 'running' | 'done' | 'skipped' | 'failed';
 type Settled = { id: string; result: NodeResult } | { id: string; error: unknown };
 
 /**
@@ -44,6 +69,9 @@ type Settled = { id: string; result: NodeResult } | { id: string; error: unknown
  * with the node's other edges held back until the loop ends. Once the limit is
  * used up the edge is no longer taken, which forces the node down another edge.
  * Routing between a node's successors lives in `routing.ts`.
+ *
+ * A resume seeds the state, the node statuses and the edge resolutions, so the
+ * nodes that already finished are never launched again.
  */
 export async function runGraph(
   graph: Graph,
@@ -51,16 +79,40 @@ export async function runGraph(
   signal: AbortSignal,
   options: RunGraphOptions,
 ): Promise<RunState> {
-  const state = emptyRunState(options.input);
-  const status = new Map<string, Status>(graph.nodes.map((node) => [node.id, 'pending']));
-  /** Resolution of each unlimited edge for the node's current pass. */
+  const seed = options.resume;
+  const state = seed ? structuredClone(seed.state) : emptyRunState(options.input);
+  state.input = options.input;
+
+  const status = new Map<string, Status>();
+  const progressNodes: Record<string, ProgressStatus> = {};
   const resolved = new Map<string, 'taken' | 'dead'>();
   /** Nodes sent back to by a limited edge: they run again whatever their other edges say. */
-  const triggered = new Set<string>();
+  const triggered = new Set<string>(seed?.forceRun ?? []);
+  const stopAfter = new Set(options.stopAfter ?? []);
   const running = new Map<string, Promise<Settled>>();
   const internal = new AbortController();
   const nodeSignal = AbortSignal.any([signal, internal.signal]);
   let failure: { error: unknown } | undefined;
+  let lastNodeId = seed?.lastNodeId;
+  let stopped = false;
+
+  for (const node of graph.nodes) {
+    const settled = seed?.settled[node.id];
+    status.set(node.id, settled === 'done' || settled === 'held' ? 'done' : settled === 'skipped' ? 'skipped' : 'pending');
+    progressNodes[node.id] = seed?.nodes[node.id] ?? 'pending';
+  }
+  for (const [edgeId, value] of Object.entries(seed?.edges ?? {})) {
+    resolved.set(edgeId, value);
+  }
+
+  const emit = async (): Promise<void> => {
+    await runtime.onProgress({
+      state: structuredClone(state),
+      nodes: { ...progressNodes },
+      edges: Object.fromEntries(resolved),
+      ...(lastNodeId !== undefined ? { lastNodeId } : {}),
+    });
+  };
 
   const ready = (node: AgentNode): boolean =>
     triggered.has(node.id) || forwardIncoming(graph, node.id).every((edge) => resolved.has(edge.id));
@@ -73,7 +125,8 @@ export async function runGraph(
   };
 
   const skip = async (node: AgentNode): Promise<void> => {
-    status.set(node.id, 'done');
+    status.set(node.id, 'skipped');
+    progressNodes[node.id] = 'skipped';
     state.skipped[node.id] = true;
     await runtime.onNodeSkipped(node);
     for (const edge of outgoingEdges(graph, node.id)) {
@@ -81,13 +134,17 @@ export async function runGraph(
         resolve(edge, 'dead');
       }
     }
+    await emit();
   };
 
-  const launch = (node: AgentNode): void => {
+  const launch = async (node: AgentNode): Promise<void> => {
     status.set(node.id, 'running');
+    progressNodes[node.id] = 'running';
+    lastNodeId = node.id;
     triggered.delete(node.id);
     state.passes[node.id] = (state.passes[node.id] ?? 0) + 1;
     const snapshot = structuredClone(state);
+    await emit();
     running.set(
       node.id,
       runtime.runNode(node, snapshot, nodeSignal).then(
@@ -99,7 +156,7 @@ export async function runGraph(
 
   const pump = async (): Promise<void> => {
     let progressed = true;
-    while (progressed && !failure) {
+    while (progressed && !failure && !stopped) {
       progressed = false;
       for (const node of graph.nodes) {
         if (status.get(node.id) !== 'pending' || !ready(node)) {
@@ -111,7 +168,7 @@ export async function runGraph(
           await skip(node);
           progressed = true;
         } else if (running.size < options.maxConcurrency) {
-          launch(node);
+          await launch(node);
           progressed = true;
         }
       }
@@ -123,6 +180,7 @@ export async function runGraph(
     const region = loopRegion(graph, edge);
     for (const id of region) {
       status.set(id, 'pending');
+      progressNodes[id] = 'pending';
       delete state.branches[id];
       delete state.skipped[id];
       for (const incoming of forwardIncoming(graph, id)) {
@@ -136,6 +194,8 @@ export async function runGraph(
 
   const complete = async (node: AgentNode, result: NodeResult): Promise<void> => {
     status.set(node.id, 'done');
+    progressNodes[node.id] = 'done';
+    lastNodeId = node.id;
     state.outputs[node.id] = result.output;
     setOrClear(state.branches, node.id, result.next);
     setOrClear(state.stoppedEarly, node.id, result.stoppedEarly ? true : undefined);
@@ -152,6 +212,7 @@ export async function runGraph(
     }
     if (loops.length > 0) {
       // The node's other edges wait until its loop is finished.
+      await emit();
       return;
     }
 
@@ -166,6 +227,7 @@ export async function runGraph(
         resolve(edge, 'dead');
       }
     }
+    await emit();
   };
 
   await pump();
@@ -178,12 +240,20 @@ export async function runGraph(
     }
     if ('error' in settled) {
       failure ??= { error: settled.error };
+      status.set(node.id, 'failed');
+      progressNodes[node.id] = 'failed';
+      lastNodeId = node.id;
+      await emit();
       // Let the siblings unwind: LangGraph used to abort them the same way.
       internal.abort();
       continue;
     }
     if (!failure) {
       await complete(node, settled.result);
+      if (stopAfter.has(node.id)) {
+        stopped = true;
+        break;
+      }
       await pump();
     }
   }

@@ -132,10 +132,11 @@ test("loading registers every tool with a unique leafi_ name and starts nothing"
   const { pi, restore } = await loadExtension(cleanEnv(makeTempDir("leafi-pi-home-")));
   try {
     const names = [...pi.tools.keys()];
-    assert.equal(names.length, 13);
+    assert.equal(names.length, 14);
     assert.ok(names.every((name) => name.startsWith("leafi_")));
     assert.ok(names.includes("leafi_wait_run"));
     assert.ok(names.includes("leafi_start_run"));
+    assert.ok(names.includes("leafi_resume_run"));
     assert.ok(pi.commands.has("leafi"));
     assert.ok(pi.handlers.has("session_shutdown"));
     assert.deepEqual(serverPids(), before, "a server was started while loading");

@@ -1,6 +1,7 @@
 import type { RuntimeConfig } from '../config/runtime-config';
 import type { FlowLibrary } from '../app/flow-library';
 import type { FlowService } from '../app/flow-service';
+import type { ResumeService } from '../app/resume-service';
 import type { RunService } from '../app/run-service';
 import type { ProviderService } from '../providers/provider-service';
 import type { RunStore } from '../runtime/run-store';
@@ -16,6 +17,7 @@ export interface McpContext {
   /** The flows this server has run, saved by name. */
   library: FlowLibrary;
   runs: RunService;
+  resumes: ResumeService;
   runManager: RunManager;
   store: RunStore;
   providers: ProviderService;

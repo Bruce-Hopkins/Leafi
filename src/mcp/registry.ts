@@ -8,6 +8,7 @@ import { listFlowsTool } from './tools/list-flows';
 import { listProvidersTool } from './tools/list-providers';
 import { listRunsTool } from './tools/list-runs';
 import { renderFlowTool } from './tools/render-flow';
+import { resumeRunTool } from './tools/resume-run';
 import { startRunTool } from './tools/start-run';
 import { validateFlowTool } from './tools/validate-flow';
 import { waitRunTool } from './tools/wait-run';
@@ -20,6 +21,7 @@ export const TOOLS = [
   renderFlowTool,
   listProvidersTool,
   startRunTool,
+  resumeRunTool,
   listFlowsTool,
   getFlowTool,
   getRunTool,

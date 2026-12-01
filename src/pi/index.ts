@@ -53,7 +53,10 @@ export function registerLeafi(pi: ExtensionAPI, options: LeafiOptions): Bridge<E
       parameters: Type.Unsafe<Record<string, unknown>>(schema),
       async execute(_toolCallId, params, signal, _onUpdate, ctx) {
         const result = await bridge.callTool(tool.name, params, { signal, context: ctx });
-        return tool.name === 'start_run' ? startedRun(result, ctx, watcher) : toPiResult(result);
+        // A resumed run delivers exactly as a started one does: the plugin draws it, or the model waits.
+        return tool.name === 'start_run' || tool.name === 'resume_run'
+          ? startedRun(result, ctx, watcher)
+          : toPiResult(result);
       },
     });
   }
@@ -99,6 +102,9 @@ export function registerLeafi(pi: ExtensionAPI, options: LeafiOptions): Bridge<E
   });
 
   registerCommands(pi, {
+    // SAFETY: every command context is also an extension context, so the bridge's
+    // `Set<InFlight<ExtensionContext>>` only ever holds the wider type it was built
+    // for. The cast states that the narrower use is sound, not that it is a new object.
     bridge: bridge as unknown as Bridge<ExtensionCommandContext>,
     serverPath: options.serverPath,
     env,
@@ -115,8 +121,17 @@ export function registerLeafi(pi: ExtensionAPI, options: LeafiOptions): Bridge<E
 
 export default function (pi: ExtensionAPI): void {
   const dir = typeof __PI_DIR__ === 'string' ? __PI_DIR__ : path.resolve(__dirname, '..', '..', 'pi-extension', 'dist');
-  const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'tools.json'), 'utf8')) as Manifest;
-  registerLeafi(pi, { manifest, serverPath: path.join(dir, 'server.mjs') });
+  registerLeafi(pi, { manifest: readManifest(dir), serverPath: path.join(dir, 'server.mjs') });
+}
+
+/** The tool list the build wrote, so a broken install names the file instead of a bare SyntaxError. */
+function readManifest(dir: string): Manifest {
+  const file = path.join(dir, 'tools.json');
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8')) as Manifest;
+  } catch (error) {
+    throw new Error(`Could not read the leafi tool list at ${file}: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
 function toPiResult(result: CallToolResult): { content: { type: 'text'; text: string }[]; details: Record<string, never> } {
