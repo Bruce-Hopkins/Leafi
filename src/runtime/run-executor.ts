@@ -23,8 +23,8 @@ import type { ToolOutput } from '../tools/tool-output';
 import { Workspace } from '../tools/workspace';
 import { RunEventSink, type RunEventListener } from './run-events';
 import { newOwner } from './run-owner';
-import { toProgress, type ProgressSnapshot } from './run-progress';
-import { RunStore, type SavedNodeInput } from './run-store';
+import { newProgress, toProgress, type ProgressSnapshot, type RunProgress } from './run-progress';
+import { RunStore } from './run-store';
 
 const MESSAGE_LOG_LIMIT = 8000;
 /** Below this much run time left, every step note shows the run's clock. */
@@ -67,8 +67,6 @@ export interface ExecuteRunOptions {
   stopAfter?: readonly string[];
   /** Jobs an earlier attempt left running, reported stopped rather than reattached. */
   restoredJobs?: RunJob[];
-  /** What each node was told on an earlier attempt, so a resumed node sees the same text. */
-  savedInputs?: Record<string, SavedNodeInput>;
 }
 
 const SILENT_LOGGER: RunLogger = {
@@ -153,6 +151,13 @@ export class RunExecutor {
     };
 
     try {
+      if (options.save) {
+        // The to-do list exists from the first moment, carrying what a resume inherited.
+        await this.store.writeProgress(options.resume ? seededProgress(run.id, options.resume) : newProgress(run.id, graph, input));
+        await this.store.writeFlow(run.id, graph);
+        await this.store.writeOwner(run.id, newOwner('run', run.id));
+      }
+
       // The first line of a resumed run's log says what it continues and from where.
       if (run.resumedFrom) {
         const scope = run.resume ?? {};
@@ -165,11 +170,6 @@ export class RunExecutor {
             ...(scope.freshWorkspace ? { freshWorkspace: true } : {}),
           },
         });
-      }
-
-      if (options.save) {
-        await this.store.writeFlow(run.id, graph);
-        await this.store.writeOwner(run.id, newOwner('run', run.id));
       }
 
       const workspaceRoot = options.reuseWorkspaceFrom
@@ -213,7 +213,6 @@ export class RunExecutor {
         persist,
         jobs,
         save: options.save,
-        savedInputs: options.savedInputs,
       } satisfies NodeRunContext;
       const context = runtimeContext;
       const owner = newOwner('run', run.id);
@@ -445,10 +444,11 @@ export class RunExecutor {
   }
 
   /**
-   * The exact text a node is given, saved as it starts so a resume can hand the
-   * same text back. A resumed node reuses its saved text when it is on the same
-   * pass and holds no jobs: everything else in the text is rebuilt from the
-   * saved state, but a job's note describes how the job stands now.
+   * The exact text a node is given, saved as it starts as the record of what it
+   * saw. A resumed node rebuilds it from the saved state instead of replaying the
+   * saved text: the state is what makes the two match, and where it legitimately
+   * differs — a predecessor that answered differently this time, or a job that has
+   * since stopped — the rebuilt text is the true one.
    */
   private async nodeInputText(
     context: NodeRunContext,
@@ -457,10 +457,6 @@ export class RunExecutor {
     jobs: NodeJobs,
   ): Promise<string> {
     const pass = state.passes?.[node.id] ?? 1;
-    const saved = context.savedInputs?.[node.id];
-    if (saved && saved.pass === pass && jobs.jobs().length === 0) {
-      return saved.text;
-    }
     const text = buildNodeInput(context.graph, node, state) + (await handedJobsSection(node, jobs));
     if (context.save) {
       await this.store.writeNodeInput(context.run.id, node.id, pass, text).catch((error: unknown) => {
@@ -658,6 +654,16 @@ async function handedJobsSection(node: AgentNode, jobs: NodeJobs): Promise<strin
   return lines.join('\n');
 }
 
+/** The to-do list a resumed run starts with: what the earlier attempt left settled. */
+function seededProgress(runId: string, seed: ResumeSeed): RunProgress {
+  return toProgress(runId, {
+    state: seed.state,
+    nodes: seed.nodes,
+    edges: seed.edges,
+    ...(seed.lastNodeId !== undefined ? { lastNodeId: seed.lastNodeId } : {}),
+  });
+}
+
 /** What a node that ran again has spent in all: this pass added to the earlier ones. */
 function addUsage(earlier: NodeUsage, pass: NodeUsage): NodeUsage {
   const sum = (a?: number, b?: number): number | undefined => (a === undefined && b === undefined ? undefined : (a ?? 0) + (b ?? 0));
@@ -723,8 +729,6 @@ interface NodeRunContext {
   jobs: JobRegistry;
   /** Whether run artifacts are written: a run with no record saves no node input. */
   save: boolean;
-  /** What each node was told on an earlier attempt. */
-  savedInputs?: Record<string, SavedNodeInput>;
 }
 
 function failureReason(context: NodeRunContext, nodeSignal: AbortSignal): string {

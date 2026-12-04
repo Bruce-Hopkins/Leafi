@@ -109,16 +109,19 @@ test('a job still running at its deadline is killed with everything it started',
   const { toolkit, registry, workspace } = await jobToolkit();
   t.after(() => registry.stopAll('test over'));
 
-  // The deadline must land after the shell has started its child, or the kill can beat the fork.
-  await toolkit.execute('run_bash', { command: 'sleep 60 & echo $! > child.pid; sleep 60', background: true, timeoutSeconds: 2 });
+  // The deadline must land after the shell has started its child, or the kill can beat the
+  // fork. Six seconds leaves room for a loaded machine to start the shell inside it.
+  await toolkit.execute('run_bash', { command: 'sleep 60 & echo $! > child.pid; sleep 60', background: true, timeoutSeconds: 6 });
   const pidFile = path.join(workspace.root, 'child.pid');
-  for (let attempt = 0; attempt < 200 && !fs.existsSync(pidFile); attempt += 1) {
+  for (let attempt = 0; attempt < 150 && !fs.existsSync(pidFile); attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
   const pid = Number(fs.readFileSync(pidFile, 'utf8').trim());
   assert.equal(alive(pid), true, 'the job\'s child is running when the deadline arrives');
 
-  const waited = await toolkit.execute('wait_job', {});
+  // Ask for a wait a little longer than the deadline: a wait that ends exactly at it can
+  // observe the job a millisecond before its own timer does and report it still running.
+  const waited = await toolkit.execute('wait_job', { seconds: 10 });
   assert.match(waited, /timed out after/);
   assert.equal(await waitForDeath(pid), true, 'the job\'s own background child must be killed too');
 });

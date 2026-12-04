@@ -7,12 +7,6 @@ import type { Graph, Run, RunEvent, RunSource } from '../domain/types';
 import type { RunOwner } from './run-owner';
 import type { RunProgress } from './run-progress';
 
-/** The text one node was given on one pass, as it was saved. */
-export interface SavedNodeInput {
-  pass: number;
-  text: string;
-}
-
 /** Run records hold inputs, outputs, tool calls and email excerpts: owner-only. */
 export const PRIVATE_DIR_MODE = 0o700;
 export const PRIVATE_FILE_MODE = 0o600;
@@ -83,23 +77,6 @@ export class RunStore {
   async writeNodeInput(runId: string, nodeId: string, pass: number, text: string): Promise<void> {
     const file = this.nodeInputFile(runId, nodeId);
     await this.writeJson(file, { nodeId, pass, savedAt: new Date().toISOString(), text });
-  }
-
-  /** Every saved node input of a run, keyed by node id: what a resume hands back. */
-  async readNodeInputs(runId: string): Promise<Record<string, SavedNodeInput>> {
-    const dir = path.join(this.runDir(runId), 'inputs');
-    const inputs: Record<string, SavedNodeInput> = {};
-    for (const entry of await this.readdir(dir)) {
-      if (!entry.endsWith('.json')) {
-        continue;
-      }
-      const saved = await this.readJson<{ nodeId?: unknown; pass?: unknown; text?: unknown }>(path.join(dir, entry));
-      if (typeof saved?.text !== 'string' || typeof saved.nodeId !== 'string') {
-        continue;
-      }
-      inputs[saved.nodeId] = { pass: typeof saved.pass === 'number' ? saved.pass : 1, text: saved.text };
-    }
-    return inputs;
   }
 
   private nodeInputFile(runId: string, nodeId: string): string {

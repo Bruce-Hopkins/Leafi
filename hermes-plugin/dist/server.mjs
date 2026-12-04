@@ -2281,7 +2281,7 @@ var require_atomic_sleep = __commonJS({
 var require_sonic_boom = __commonJS({
   "node_modules/.pnpm/sonic-boom@4.2.1/node_modules/sonic-boom/index.js"(exports, module) {
     "use strict";
-    var fs20 = __require("fs");
+    var fs21 = __require("fs");
     var EventEmitter2 = __require("events");
     var inherits = __require("util").inherits;
     var path28 = __require("path");
@@ -2338,20 +2338,20 @@ var require_sonic_boom = __commonJS({
       const mode = sonic.mode;
       if (sonic.sync) {
         try {
-          if (sonic.mkdir) fs20.mkdirSync(path28.dirname(file2), { recursive: true });
-          const fd = fs20.openSync(file2, flags2, mode);
+          if (sonic.mkdir) fs21.mkdirSync(path28.dirname(file2), { recursive: true });
+          const fd = fs21.openSync(file2, flags2, mode);
           fileOpened(null, fd);
         } catch (err) {
           fileOpened(err);
           throw err;
         }
       } else if (sonic.mkdir) {
-        fs20.mkdir(path28.dirname(file2), { recursive: true }, (err) => {
+        fs21.mkdir(path28.dirname(file2), { recursive: true }, (err) => {
           if (err) return fileOpened(err);
-          fs20.open(file2, flags2, mode, fileOpened);
+          fs21.open(file2, flags2, mode, fileOpened);
         });
       } else {
-        fs20.open(file2, flags2, mode, fileOpened);
+        fs21.open(file2, flags2, mode, fileOpened);
       }
     }
     function SonicBoom(opts) {
@@ -2392,8 +2392,8 @@ var require_sonic_boom = __commonJS({
         this.flush = flushBuffer;
         this.flushSync = flushBufferSync;
         this._actualWrite = actualWriteBuffer;
-        fsWriteSync = () => fs20.writeSync(this.fd, this._writingBuf);
-        fsWrite = () => fs20.write(this.fd, this._writingBuf, this.release);
+        fsWriteSync = () => fs21.writeSync(this.fd, this._writingBuf);
+        fsWrite = () => fs21.write(this.fd, this._writingBuf, this.release);
       } else if (contentMode === void 0 || contentMode === kContentModeUtf8) {
         this._writingBuf = "";
         this.write = write;
@@ -2402,15 +2402,15 @@ var require_sonic_boom = __commonJS({
         this._actualWrite = actualWrite;
         fsWriteSync = () => {
           if (Buffer.isBuffer(this._writingBuf)) {
-            return fs20.writeSync(this.fd, this._writingBuf);
+            return fs21.writeSync(this.fd, this._writingBuf);
           }
-          return fs20.writeSync(this.fd, this._writingBuf, "utf8");
+          return fs21.writeSync(this.fd, this._writingBuf, "utf8");
         };
         fsWrite = () => {
           if (Buffer.isBuffer(this._writingBuf)) {
-            return fs20.write(this.fd, this._writingBuf, this.release);
+            return fs21.write(this.fd, this._writingBuf, this.release);
           }
-          return fs20.write(this.fd, this._writingBuf, "utf8", this.release);
+          return fs21.write(this.fd, this._writingBuf, "utf8", this.release);
         };
       } else {
         throw new Error(`SonicBoom supports "${kContentModeUtf8}" and "${kContentModeBuffer}", but passed ${contentMode}`);
@@ -2467,7 +2467,7 @@ var require_sonic_boom = __commonJS({
           }
         }
         if (this._fsync) {
-          fs20.fsyncSync(this.fd);
+          fs21.fsyncSync(this.fd);
         }
         const len = this._len;
         if (this._reopening) {
@@ -2581,7 +2581,7 @@ var require_sonic_boom = __commonJS({
       const onDrain = () => {
         if (!this._fsync) {
           try {
-            fs20.fsync(this.fd, (err) => {
+            fs21.fsync(this.fd, (err) => {
               this._flushPending = false;
               cb(err);
             });
@@ -2683,7 +2683,7 @@ var require_sonic_boom = __commonJS({
       const fd = this.fd;
       this.once("ready", () => {
         if (fd !== this.fd) {
-          fs20.close(fd, (err) => {
+          fs21.close(fd, (err) => {
             if (err) {
               return this.emit("error", err);
             }
@@ -2732,7 +2732,7 @@ var require_sonic_boom = __commonJS({
           buf = this._bufs[0];
         }
         try {
-          const n2 = Buffer.isBuffer(buf) ? fs20.writeSync(this.fd, buf) : fs20.writeSync(this.fd, buf, "utf8");
+          const n2 = Buffer.isBuffer(buf) ? fs21.writeSync(this.fd, buf) : fs21.writeSync(this.fd, buf, "utf8");
           const releasedBufObj = releaseWritingBuf(buf, this._len, n2);
           buf = releasedBufObj.writingBuf;
           this._len = releasedBufObj.len;
@@ -2748,7 +2748,7 @@ var require_sonic_boom = __commonJS({
         }
       }
       try {
-        fs20.fsyncSync(this.fd);
+        fs21.fsyncSync(this.fd);
       } catch {
       }
     }
@@ -2769,7 +2769,7 @@ var require_sonic_boom = __commonJS({
           buf = mergeBuf(this._bufs[0], this._lens[0]);
         }
         try {
-          const n2 = fs20.writeSync(this.fd, buf);
+          const n2 = fs21.writeSync(this.fd, buf);
           buf = buf.subarray(n2);
           this._len = Math.max(this._len - n2, 0);
           if (buf.length <= 0) {
@@ -2797,13 +2797,13 @@ var require_sonic_boom = __commonJS({
       this._writingBuf = this._writingBuf.length ? this._writingBuf : this._bufs.shift() || "";
       if (this.sync) {
         try {
-          const written = Buffer.isBuffer(this._writingBuf) ? fs20.writeSync(this.fd, this._writingBuf) : fs20.writeSync(this.fd, this._writingBuf, "utf8");
+          const written = Buffer.isBuffer(this._writingBuf) ? fs21.writeSync(this.fd, this._writingBuf) : fs21.writeSync(this.fd, this._writingBuf, "utf8");
           release(null, written);
         } catch (err) {
           release(err);
         }
       } else {
-        fs20.write(this.fd, this._writingBuf, release);
+        fs21.write(this.fd, this._writingBuf, release);
       }
     }
     function actualWriteBuffer() {
@@ -2812,7 +2812,7 @@ var require_sonic_boom = __commonJS({
       this._writingBuf = this._writingBuf.length ? this._writingBuf : mergeBuf(this._bufs.shift(), this._lens.shift());
       if (this.sync) {
         try {
-          const written = fs20.writeSync(this.fd, this._writingBuf);
+          const written = fs21.writeSync(this.fd, this._writingBuf);
           release(null, written);
         } catch (err) {
           release(err);
@@ -2821,7 +2821,7 @@ var require_sonic_boom = __commonJS({
         if (kCopyBuffer) {
           this._writingBuf = Buffer.from(this._writingBuf);
         }
-        fs20.write(this.fd, this._writingBuf, release);
+        fs21.write(this.fd, this._writingBuf, release);
       }
     }
     function actualClose(sonic) {
@@ -2837,12 +2837,12 @@ var require_sonic_boom = __commonJS({
       sonic._lens = [];
       assert3(typeof sonic.fd === "number", `sonic.fd must be a number, got ${typeof sonic.fd}`);
       try {
-        fs20.fsync(sonic.fd, closeWrapped);
+        fs21.fsync(sonic.fd, closeWrapped);
       } catch {
       }
       function closeWrapped() {
         if (sonic.fd !== 1 && sonic.fd !== 2) {
-          fs20.close(sonic.fd, done);
+          fs21.close(sonic.fd, done);
         } else {
           done();
         }
@@ -5380,7 +5380,7 @@ var require_multistream = __commonJS({
 var require_pino = __commonJS({
   "node_modules/.pnpm/pino@10.3.1/node_modules/pino/pino.js"(exports, module) {
     "use strict";
-    var os6 = __require("node:os");
+    var os7 = __require("node:os");
     var stdSerializers = require_pino_std_serializers();
     var caller2 = require_caller();
     var redaction = require_redaction();
@@ -5427,7 +5427,7 @@ var require_pino = __commonJS({
     } = symbols;
     var { epochTime, nullTime } = time4;
     var { pid } = process;
-    var hostname3 = os6.hostname();
+    var hostname3 = os7.hostname();
     var defaultErrorSerializer = stdSerializers.err;
     var defaultOptions5 = {
       level: "info",
@@ -36884,16 +36884,16 @@ var node_exports = {};
 __export(node_exports, {
   child_process: () => child_process,
   crypto: () => crypto2,
-  fs: () => fs6,
-  os: () => os2,
+  fs: () => fs7,
+  os: () => os3,
   path: () => path10,
   stream: () => stream,
   util: () => util2
 });
 import * as child_process from "node:child_process";
 import * as crypto2 from "node:crypto";
-import * as fs6 from "node:fs";
-import * as os2 from "node:os";
+import * as fs7 from "node:fs";
+import * as os3 from "node:os";
 import * as path10 from "node:path";
 import * as stream from "node:stream";
 import * as util2 from "node:util";
@@ -36963,12 +36963,12 @@ function redactSensitive(body) {
 async function checkCredentialsFileSafety(path28, onWarn = (m) => console.warn(`anthropic-sdk: ${m}`)) {
   if (typeof process === "undefined" || process.platform === "win32")
     return;
-  const { fs: fs20 } = await Promise.resolve().then(() => (init_node(), node_exports));
+  const { fs: fs21 } = await Promise.resolve().then(() => (init_node(), node_exports));
   let resolved = path28;
   let st;
   try {
-    resolved = await fs20.promises.realpath(path28);
-    st = await fs20.promises.stat(resolved);
+    resolved = await fs21.promises.realpath(path28);
+    st = await fs21.promises.stat(resolved);
   } catch {
     return;
   }
@@ -36984,26 +36984,26 @@ async function checkCredentialsFileSafety(path28, onWarn = (m) => console.warn(`
   }
 }
 async function writeCredentialsFileAtomic(targetPath, data) {
-  const { fs: fs20, path: path28 } = await Promise.resolve().then(() => (init_node(), node_exports));
+  const { fs: fs21, path: path28 } = await Promise.resolve().then(() => (init_node(), node_exports));
   const dir = path28.dirname(targetPath);
-  await fs20.promises.mkdir(dir, { recursive: true, mode: 448 });
+  await fs21.promises.mkdir(dir, { recursive: true, mode: 448 });
   const tmpPath = `${targetPath}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
   try {
-    const fh = await fs20.promises.open(tmpPath, "w", 384);
+    const fh = await fs21.promises.open(tmpPath, "w", 384);
     try {
       await fh.writeFile(JSON.stringify(data, null, 2));
       await fh.sync();
     } finally {
       await fh.close();
     }
-    await fs20.promises.rename(tmpPath, targetPath);
+    await fs21.promises.rename(tmpPath, targetPath);
   } catch (err) {
-    await fs20.promises.unlink(tmpPath).catch(() => {
+    await fs21.promises.unlink(tmpPath).catch(() => {
     });
     throw err;
   }
   try {
-    const dirFh = await fs20.promises.open(dir, "r");
+    const dirFh = await fs21.promises.open(dir, "r");
     try {
       await dirFh.sync();
     } finally {
@@ -37405,11 +37405,11 @@ var init_credentials = __esm({
         return null;
       }
       validateProfileName(profileName);
-      const { fs: fs20, path: path28 } = await Promise.resolve().then(() => (init_node(), node_exports));
+      const { fs: fs21, path: path28 } = await Promise.resolve().then(() => (init_node(), node_exports));
       const configPath = path28.join(rootConfigPath, "configs", `${profileName}.json`);
       let configRaw;
       try {
-        configRaw = await fs20.promises.readFile(configPath, "utf-8");
+        configRaw = await fs21.promises.readFile(configPath, "utf-8");
       } catch (err) {
         if (err?.code !== "ENOENT") {
           throw new Error(`failed to read config file ${configPath}: ${err}`);
@@ -37502,8 +37502,8 @@ var init_credentials = __esm({
       if (configDir) {
         return configDir;
       }
-      const os6 = getPlatformHeaders2()["X-Stainless-OS"];
-      if (os6 === "Windows") {
+      const os7 = getPlatformHeaders2()["X-Stainless-OS"];
+      if (os7 === "Windows") {
         const appData = readEnv3("APPDATA");
         if (appData) {
           return path28.join(appData, "Anthropic");
@@ -37537,10 +37537,10 @@ var init_credentials = __esm({
       if (profileName) {
         return profileName;
       }
-      const { fs: fs20, path: path28 } = await Promise.resolve().then(() => (init_node(), node_exports));
+      const { fs: fs21, path: path28 } = await Promise.resolve().then(() => (init_node(), node_exports));
       const filePath = path28.join(rootConfigPath, "active_config");
       try {
-        return (await fs20.promises.readFile(filePath, "utf-8")).trim() || "default";
+        return (await fs21.promises.readFile(filePath, "utf-8")).trim() || "default";
       } catch (err) {
         if (err?.code !== "ENOENT") {
           throw new Error(`failed to read ${filePath}: ${err}`);
@@ -37557,10 +37557,10 @@ function identityTokenFromFile(path28) {
     throw new AnthropicError("Identity token file path is empty");
   }
   return async () => {
-    const { fs: fs20 } = await Promise.resolve().then(() => (init_node(), node_exports));
+    const { fs: fs21 } = await Promise.resolve().then(() => (init_node(), node_exports));
     let content;
     try {
-      content = await fs20.promises.readFile(path28, "utf-8");
+      content = await fs21.promises.readFile(path28, "utf-8");
     } catch (err) {
       throw new AnthropicError(`Failed to read identity token file at ${path28}: ${err}`);
     }
@@ -37651,11 +37651,11 @@ var init_oidc_federation = __esm({
 // node_modules/.pnpm/@anthropic-ai+sdk@0.129.0_zod@4.6.7/node_modules/@anthropic-ai/sdk/lib/credentials/user-oauth.mjs
 function userOAuthProvider(config2) {
   return async (opts) => {
-    const { fs: fs20 } = await Promise.resolve().then(() => (init_node(), node_exports));
+    const { fs: fs21 } = await Promise.resolve().then(() => (init_node(), node_exports));
     await checkCredentialsFileSafety(config2.credentialsPath, config2.onSafetyWarning);
     let raw;
     try {
-      raw = await fs20.promises.readFile(config2.credentialsPath, "utf-8");
+      raw = await fs21.promises.readFile(config2.credentialsPath, "utf-8");
     } catch (err) {
       throw new WorkloadIdentityError(`Credentials file not found at ${config2.credentialsPath}: ${err}`);
     }
@@ -37827,11 +37827,11 @@ function resolveIdentityTokenProvider(auth) {
 }
 function cachedExchangeProvider(exchange, credentialsPath, onCacheWriteError, onSafetyWarning) {
   return async (opts) => {
-    const { fs: fs20 } = await Promise.resolve().then(() => (init_node(), node_exports));
+    const { fs: fs21 } = await Promise.resolve().then(() => (init_node(), node_exports));
     await checkCredentialsFileSafety(credentialsPath, onSafetyWarning);
     let existing;
     try {
-      const raw = await fs20.promises.readFile(credentialsPath, "utf-8");
+      const raw = await fs21.promises.readFile(credentialsPath, "utf-8");
       existing = JSON.parse(raw);
       const token = existing?.["access_token"];
       if (token && !opts?.forceRefresh) {
@@ -41878,11 +41878,11 @@ async function canonicalize(abs) {
   for (; ; ) {
     let real;
     try {
-      real = await fs7.realpath(prefix);
+      real = await fs8.realpath(prefix);
     } catch (realpathErr) {
       let isLink;
       try {
-        isLink = (await fs7.lstat(prefix)).isSymbolicLink();
+        isLink = (await fs8.lstat(prefix)).isSymbolicLink();
       } catch (lstatErr) {
         const code = errnoCode(lstatErr);
         if (code !== "ENOENT" && code !== "ENOTDIR")
@@ -41899,7 +41899,7 @@ async function canonicalize(abs) {
       if (++hops > MAX_SYMLINK_HOPS) {
         throw Object.assign(new Error("too many levels of symbolic links"), { code: "ELOOP" });
       }
-      prefix = path10.resolve(path10.dirname(prefix), await fs7.readlink(prefix));
+      prefix = path10.resolve(path10.dirname(prefix), await fs8.readlink(prefix));
       continue;
     }
     return tail.length ? path10.join(real, ...tail.reverse()) : real;
@@ -41923,22 +41923,22 @@ async function confineToRoot(root, p, opts) {
 async function atomicWriteFile(targetPath, content) {
   const dir = path10.dirname(targetPath);
   const tempPath = path10.join(dir, `.tmp-${process.pid}-${crypto2.randomUUID()}`);
-  const existingMode = await fs7.stat(targetPath).then((st) => st.mode & 511, () => void 0);
+  const existingMode = await fs8.stat(targetPath).then((st) => st.mode & 511, () => void 0);
   let handle;
   try {
-    handle = await fs7.open(tempPath, "wx", FILE_CREATE_MODE);
+    handle = await fs8.open(tempPath, "wx", FILE_CREATE_MODE);
     if (existingMode !== void 0)
       await handle.chmod(existingMode);
     await handle.writeFile(content, "utf-8");
     await handle.sync();
     await handle.close();
     handle = void 0;
-    await fs7.rename(tempPath, targetPath);
+    await fs8.rename(tempPath, targetPath);
   } catch (err) {
     if (handle)
       await handle.close().catch(() => {
       });
-    await fs7.unlink(tempPath).catch(() => {
+    await fs8.unlink(tempPath).catch(() => {
     });
     throw err;
   }
@@ -41968,12 +41968,12 @@ function fsErrorMessage(err, file2) {
       return `${file2}: ${code !== void 0 ? `i/o error (${code})` : "i/o error"}`;
   }
 }
-var fs7, DIR_CREATE_MODE, FILE_CREATE_MODE, MAX_SYMLINK_HOPS;
+var fs8, DIR_CREATE_MODE, FILE_CREATE_MODE, MAX_SYMLINK_HOPS;
 var init_fs_util = __esm({
   "node_modules/.pnpm/@anthropic-ai+sdk@0.129.0_zod@4.6.7/node_modules/@anthropic-ai/sdk/tools/agent-toolset/fs-util.mjs"() {
     init_node();
     init_ToolError();
-    fs7 = fs6.promises;
+    fs8 = fs7.promises;
     DIR_CREATE_MODE = 448;
     FILE_CREATE_MODE = 384;
     MAX_SYMLINK_HOPS = 40;
@@ -42012,8 +42012,8 @@ async function setupSkills(ctx) {
         continue;
       }
       const resp = await client2.beta.skills.versions.download(version4.id, { skill_id: skill.skill_id });
-      await fs8.rm(dest, { recursive: true, force: true });
-      await fs8.mkdir(dest, { recursive: true, mode: DIR_CREATE_MODE });
+      await fs9.rm(dest, { recursive: true, force: true });
+      await fs9.mkdir(dest, { recursive: true, mode: DIR_CREATE_MODE });
       created.push(dest);
       await extractSkillArchive(resp, dest);
       log.info("downloaded skill", {
@@ -42032,7 +42032,7 @@ async function setupSkills(ctx) {
   }
   return async () => {
     for (const dest of created) {
-      await fs8.rm(dest, { recursive: true, force: true }).catch((e) => {
+      await fs9.rm(dest, { recursive: true, force: true }).catch((e) => {
         log.warn("failed to clean up skill", { component: "agent-tool-context", dest, error: String(e) });
       });
     }
@@ -42077,7 +42077,7 @@ function classifyArchiveListing(cmd, names2, typed) {
   return { plain, special };
 }
 async function assertOnlyPlainEntries(dir) {
-  for (const entry of await fs8.readdir(dir, { withFileTypes: true })) {
+  for (const entry of await fs9.readdir(dir, { withFileTypes: true })) {
     if (entry.isDirectory())
       await assertOnlyPlainEntries(path10.join(dir, entry.name));
     else if (!entry.isFile())
@@ -42117,7 +42117,7 @@ async function extractSkillArchive(resp, dest) {
   if (!resp.body) {
     throw new AnthropicError("skill download response had no body");
   }
-  await stream.promises.pipeline(stream.Readable.fromWeb(resp.body), fs6.createWriteStream(tmp));
+  await stream.promises.pipeline(stream.Readable.fromWeb(resp.body), fs7.createWriteStream(tmp));
   const stage = path10.join(path10.dirname(dest), `.skill-stage-${process.pid}-${Date.now()}`);
   const excludeFile = path10.join(path10.dirname(dest), `.skill-exclude-${process.pid}-${Date.now()}`);
   try {
@@ -42129,22 +42129,22 @@ async function extractSkillArchive(resp, dest) {
     const { plain, special } = classifyArchiveListing(archiveCmd, names2, typed);
     assertSafeMemberNames([...plain, ...special]);
     const top = archiveTopDir(plain);
-    await fs8.mkdir(stage, { recursive: true, mode: DIR_CREATE_MODE });
+    await fs9.mkdir(stage, { recursive: true, mode: DIR_CREATE_MODE });
     if (plain.length > 0) {
       await runArchiveTool(archiveCmd, await extractArgs(archiveCmd, tmp, stage, special, excludeFile));
     }
     await assertOnlyPlainEntries(stage);
     const srcRoot = top ? path10.join(stage, top) : stage;
-    const entries = await fs8.readdir(srcRoot).catch((e) => {
+    const entries = await fs9.readdir(srcRoot).catch((e) => {
       throw errnoCode(e) === "ENOENT" ? new AnthropicError(INCONSISTENT_LISTING) : e;
     });
     for (const entry of entries) {
-      await fs8.rename(path10.join(srcRoot, entry), path10.join(dest, entry));
+      await fs9.rename(path10.join(srcRoot, entry), path10.join(dest, entry));
     }
   } finally {
-    await fs8.rm(tmp, { force: true });
-    await fs8.rm(excludeFile, { force: true });
-    await fs8.rm(stage, { recursive: true, force: true });
+    await fs9.rm(tmp, { force: true });
+    await fs9.rm(excludeFile, { force: true });
+    await fs9.rm(stage, { recursive: true, force: true });
   }
 }
 async function extractArgs(cmd, archive, stage, special, excludeFile) {
@@ -42154,11 +42154,11 @@ async function extractArgs(cmd, archive, stage, special, excludeFile) {
   }
   if (patterns.length === 0)
     return ["-xf", archive, "-C", stage];
-  await fs8.writeFile(excludeFile, patterns.join("\n") + "\n", { flag: "wx", mode: 384 });
+  await fs9.writeFile(excludeFile, patterns.join("\n") + "\n", { flag: "wx", mode: 384 });
   return ["-xf", archive, "-C", stage, "-X", excludeFile];
 }
 async function readHead(file2, n2) {
-  const handle = await fs8.open(file2, "r");
+  const handle = await fs9.open(file2, "r");
   try {
     const buf = Buffer.alloc(n2);
     const { bytesRead } = await handle.read(buf, 0, n2, 0);
@@ -42167,14 +42167,14 @@ async function readHead(file2, n2) {
     await handle.close();
   }
 }
-var fs8, execFileAsync, INCONSISTENT_LISTING, PLAIN_TYPE_CHARS;
+var fs9, execFileAsync, INCONSISTENT_LISTING, PLAIN_TYPE_CHARS;
 var init_skills = __esm({
   "node_modules/.pnpm/@anthropic-ai+sdk@0.129.0_zod@4.6.7/node_modules/@anthropic-ai/sdk/tools/agent-toolset/skills.mjs"() {
     init_node();
     init_error();
     init_log();
     init_fs_util();
-    fs8 = fs6.promises;
+    fs9 = fs7.promises;
     execFileAsync = util2.promisify(child_process.execFile);
     INCONSISTENT_LISTING = "skill archive listing is inconsistent; refusing to extract";
     PLAIN_TYPE_CHARS = { unzip: /* @__PURE__ */ new Set(["-", "d", "?"]), tar: /* @__PURE__ */ new Set(["-", "d", "C"]) };
@@ -42366,8 +42366,8 @@ var init_file_store = __esm({
   "node_modules/.pnpm/@anthropic-ai+sdk@0.129.0_zod@4.6.7/node_modules/@anthropic-ai/sdk/internal/file-store.mjs"() {
     init_node();
     init_bytes();
-    fsp = fs6.promises;
-    C = fs6.constants;
+    fsp = fs7.promises;
+    C = fs7.constants;
     OWNER_ONLY_DIR_MODE = 448;
     OWNER_ONLY_FILE_MODE = 384;
     OWNER_ONLY_EXEC_MODE = 448;
@@ -43368,7 +43368,7 @@ __export(node_exports2, {
   resolvePath: () => resolvePath,
   setupSkills: () => setupSkills
 });
-import * as fs9 from "node:fs/promises";
+import * as fs10 from "node:fs/promises";
 import * as fssync from "node:fs";
 import * as path12 from "node:path";
 import * as cp from "node:child_process";
@@ -43493,7 +43493,7 @@ function betaReadTool(ctx) {
       }
       let data;
       try {
-        const st = await fs9.stat(abs);
+        const st = await fs10.stat(abs);
         if (!st.isFile()) {
           throw new ToolError(`read: ${file_path} is not a regular file`);
         }
@@ -43505,7 +43505,7 @@ function betaReadTool(ctx) {
           const [startLine2, endLine2] = view_range;
           return await readRangeStreaming(abs, file_path, startLine2, endLine2, limit4);
         }
-        data = await fs9.readFile(abs, "utf8");
+        data = await fs10.readFile(abs, "utf8");
       } catch (e) {
         if (e instanceof ToolError)
           throw e;
@@ -43556,7 +43556,7 @@ function betaWriteTool(ctx) {
         throw new ToolError(`write: ${file_path} is inside read-only directory ${ro}`);
       }
       try {
-        await fs9.mkdir(path12.dirname(abs), { recursive: true, mode: DIR_CREATE_MODE });
+        await fs10.mkdir(path12.dirname(abs), { recursive: true, mode: DIR_CREATE_MODE });
         await atomicWriteFile(abs, content ?? "");
       } catch (e) {
         throw new ToolError(`write: ${fsErrorMessage(e, file_path)}`);
@@ -43592,7 +43592,7 @@ function betaEditTool(ctx) {
       }
       let data;
       try {
-        const st = await fs9.stat(abs);
+        const st = await fs10.stat(abs);
         if (!st.isFile()) {
           throw new ToolError(`edit: ${file_path} is not a regular file`);
         }
@@ -43600,7 +43600,7 @@ function betaEditTool(ctx) {
         if (limit4 !== null && st.size > limit4) {
           throw new ToolError(`edit: ${file_path} is ${st.size} bytes, exceeds ${limit4}-byte limit. The edit tool loads the whole file and cannot modify a file this large.`);
         }
-        data = await fs9.readFile(abs, "utf8");
+        data = await fs10.readFile(abs, "utf8");
       } catch (e) {
         if (e instanceof ToolError)
           throw e;
@@ -43668,7 +43668,7 @@ function betaGlobTool(ctx) {
           const full = path12.join(entry.parentPath, entry.name);
           let real;
           try {
-            real = await fs9.realpath(full);
+            real = await fs10.realpath(full);
           } catch {
             continue;
           }
@@ -43676,7 +43676,7 @@ function betaGlobTool(ctx) {
             continue;
           let mtime = 0;
           try {
-            mtime = (await fs9.stat(full)).mtimeMs;
+            mtime = (await fs10.stat(full)).mtimeMs;
           } catch {
           }
           matches.push({ path: full, mtime });
@@ -43768,7 +43768,7 @@ async function runWalkGrep(pattern, root, signal) {
     hits.push(line);
     return true;
   };
-  const stat4 = await fs9.stat(root).catch(() => null);
+  const stat4 = await fs10.stat(root).catch(() => null);
   if (stat4?.isFile()) {
     await grepFile(root, re, push);
   } else {
@@ -43807,7 +43807,7 @@ async function walk2(root, rel, fn, signal) {
       return false;
     let entries;
     try {
-      entries = await fs9.readdir(path12.join(root, rel2), { withFileTypes: true });
+      entries = await fs10.readdir(path12.join(root, rel2), { withFileTypes: true });
     } catch {
       return true;
     }
@@ -43836,7 +43836,7 @@ async function findRg() {
   for (const d of dirs) {
     const candidate = path12.join(d, "rg");
     try {
-      await fs9.access(candidate, fssync.constants.X_OK);
+      await fs10.access(candidate, fssync.constants.X_OK);
       return candidate;
     } catch {
     }
@@ -43870,7 +43870,7 @@ var init_node2 = __esm({
       }
     };
     ANSI_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
-    fsGlob = fs9.glob;
+    fsGlob = fs10.glob;
     BashSession = /* @__PURE__ */ (() => {
       class BashSession2 {
         constructor(dir, env = scrubbedShellEnv()) {
@@ -86817,12 +86817,12 @@ var require_dist4 = __commonJS({
         throw new Error(`Unknown format "${name2}"`);
       return f3;
     };
-    function addFormats(ajv, list3, fs20, exportName) {
+    function addFormats(ajv, list3, fs21, exportName) {
       var _a9;
       var _b;
       (_a9 = (_b = ajv.opts.code).formats) !== null && _a9 !== void 0 ? _a9 : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f3 of list3)
-        ajv.addFormat(f3, fs20[f3]);
+        ajv.addFormat(f3, fs21[f3]);
     }
     module.exports = exports = formatsPlugin;
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -86891,6 +86891,58 @@ var RunStore = class {
   async writeRun(run2) {
     await this.writeJson(this.runFile(run2.id), run2);
   }
+  /**
+   * The flow exactly as it ran, written when the run starts. Editing your own
+   * flow later cannot change what a resume runs.
+   */
+  async writeFlow(runId, graph) {
+    await this.writeJson(path2.join(this.runDir(runId), "flow.json"), graph);
+  }
+  async readFlow(runId) {
+    const stored = await this.readJson(path2.join(this.runDir(runId), "flow.json"));
+    return stored && Array.isArray(stored.nodes) && Array.isArray(stored.edges) ? stored : null;
+  }
+  /** The run's to-do list, rewritten safely after every change. */
+  async writeProgress(progress) {
+    await this.writeJson(path2.join(this.runDir(progress.runId), "progress.json"), progress);
+  }
+  async readProgress(runId) {
+    return this.readJson(path2.join(this.runDir(runId), "progress.json"));
+  }
+  /** The exact text a node was given, saved when it starts so a resume can give it the same. */
+  async writeNodeInput(runId, nodeId, pass, text) {
+    const file2 = this.nodeInputFile(runId, nodeId);
+    await this.writeJson(file2, { nodeId, pass, savedAt: (/* @__PURE__ */ new Date()).toISOString(), text });
+  }
+  nodeInputFile(runId, nodeId) {
+    const file2 = childPath(path2.join(this.runDir(runId), "inputs"), `${nodeId}.json`);
+    if (!file2) {
+      throw new Error(`Invalid node id "${nodeId}".`);
+    }
+    return file2;
+  }
+  async readOwner(runId) {
+    const owner = await this.readJson(path2.join(this.runDir(runId), "owner.json"));
+    return owner && typeof owner.pid === "number" ? owner : null;
+  }
+  /**
+   * Records who is working on a run. `exclusive` is how a resume claims an
+   * earlier run: the write fails rather than replacing another claim.
+   */
+  async writeOwner(runId, owner, options = {}) {
+    const file2 = path2.join(this.runDir(runId), "owner.json");
+    const text = `${JSON.stringify(owner, null, 2)}
+`;
+    await fs.mkdir(path2.dirname(file2), { recursive: true, mode: PRIVATE_DIR_MODE });
+    if (!options.exclusive) {
+      await this.writeJson(file2, owner);
+      return;
+    }
+    await fs.writeFile(file2, text, { encoding: "utf8", mode: PRIVATE_FILE_MODE, flag: "wx" });
+  }
+  async clearOwner(runId) {
+    await fs.rm(path2.join(this.runDir(runId), "owner.json"), { force: true });
+  }
   async readRun(id2) {
     const dir = childPath(this.config.runsDir, id2);
     return dir ? this.readJson(path2.join(dir, "meta.json")) : null;
@@ -86925,7 +86977,10 @@ var RunStore = class {
     return path2.join(this.requireContained(this.config.runsDir, runId), "events.jsonl");
   }
   runFile(id2) {
-    return path2.join(this.requireContained(this.config.runsDir, id2), "meta.json");
+    return path2.join(this.runDir(id2), "meta.json");
+  }
+  runDir(id2) {
+    return this.requireContained(this.config.runsDir, id2);
   }
   /** A run id names a directory below `root`; anything that resolves elsewhere is not a run. */
   requireContained(root, id2) {
@@ -87325,6 +87380,159 @@ async function readStdin() {
   return Buffer.concat(chunks).toString("utf8");
 }
 
+// src/app/resume-service.ts
+import fs5 from "node:fs";
+
+// src/runtime/run-owner.ts
+import os from "node:os";
+function newOwner(kind, runId) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return { pid: process.pid, hostname: os.hostname(), startedAt: now, updatedAt: now, kind, ...runId ? { runId } : {} };
+}
+function ownerIsLive(owner) {
+  if (owner.hostname !== os.hostname()) {
+    return true;
+  }
+  try {
+    process.kill(owner.pid, 0);
+    return true;
+  } catch (error62) {
+    return error62.code === "EPERM";
+  }
+}
+function describeOwner(owner) {
+  const who = owner.kind === "resume" ? "a resume" : "a run";
+  const working = owner.kind === "resume" && owner.runId ? `, continuing it as run ${owner.runId}` : "";
+  return `${who} started by process ${owner.pid} on ${owner.hostname} at ${owner.startedAt}${working}`;
+}
+
+// src/graph/run-state.ts
+function emptyRunState(input2) {
+  return { input: input2, outputs: {}, branches: {}, stoppedEarly: {}, jobs: {}, skipped: {}, edgeCounts: {}, passes: {} };
+}
+
+// src/runtime/run-progress.ts
+function newProgress(runId, graph, input2) {
+  const nodes = {};
+  for (const node2 of graph.nodes) {
+    nodes[node2.id] = "pending";
+  }
+  return { runId, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), state: emptyRunState(input2), nodes, edges: {} };
+}
+function toProgress(runId, snapshot) {
+  return {
+    runId,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    state: snapshot.state,
+    nodes: snapshot.nodes,
+    edges: snapshot.edges,
+    ...snapshot.lastNodeId !== void 0 ? { lastNodeId: snapshot.lastNodeId } : {}
+  };
+}
+function progressFromEvents(graph, run2, events) {
+  const progress = newProgress(run2.id, graph, run2.input);
+  const taken = /* @__PURE__ */ new Set();
+  for (const event of events) {
+    const nodeId = event.nodeId;
+    switch (event.type) {
+      case "node_started": {
+        if (!nodeId) {
+          break;
+        }
+        progress.nodes[nodeId] = "running";
+        progress.lastNodeId = nodeId;
+        const pass = event.payload.pass;
+        if (typeof pass === "number") {
+          progress.state.passes[nodeId] = pass;
+        }
+        break;
+      }
+      case "node_completed": {
+        if (!nodeId) {
+          break;
+        }
+        progress.nodes[nodeId] = "done";
+        progress.lastNodeId = nodeId;
+        const output2 = event.payload.output;
+        if (typeof output2 === "string") {
+          progress.state.outputs[nodeId] = output2;
+        }
+        const next = event.payload.next;
+        if (typeof next === "string" && next.length > 0) {
+          progress.state.branches[nodeId] = next;
+        }
+        if (event.payload.stoppedEarly) {
+          progress.state.stoppedEarly[nodeId] = true;
+        }
+        const jobs = event.payload.jobs;
+        if (Array.isArray(jobs) && jobs.length > 0) {
+          progress.state.jobs[nodeId] = jobs.map(String);
+        }
+        break;
+      }
+      case "node_skipped": {
+        if (nodeId) {
+          progress.nodes[nodeId] = "skipped";
+          progress.state.skipped[nodeId] = true;
+        }
+        break;
+      }
+      case "node_failed": {
+        if (nodeId) {
+          progress.nodes[nodeId] = "failed";
+          progress.lastNodeId = nodeId;
+        }
+        break;
+      }
+      case "edge_taken": {
+        const sourceId = String(event.payload.sourceId ?? "");
+        const targetId = String(event.payload.targetId ?? "");
+        const branch = typeof event.payload.branch === "string" ? event.payload.branch : void 0;
+        const edge = graph.edges.find(
+          (candidate) => candidate.source === sourceId && candidate.target === targetId && (branch === void 0 || candidate.branch === branch)
+        );
+        if (!edge) {
+          break;
+        }
+        if (typeof event.payload.count === "number") {
+          progress.state.edgeCounts[edge.id] = event.payload.count;
+        } else {
+          taken.add(edge.id);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  for (const node2 of graph.nodes) {
+    if (progress.nodes[node2.id] !== "done") {
+      continue;
+    }
+    for (const edge of graph.edges) {
+      if (edge.source !== node2.id || edge.maxTraversals !== void 0) {
+        continue;
+      }
+      progress.edges[edge.id] = taken.has(edge.id) ? "taken" : "dead";
+    }
+  }
+  return progress;
+}
+function summaryOf(graph, progress) {
+  const settled = [];
+  const pending = [];
+  for (const node2 of graph.nodes) {
+    const status2 = progress.nodes[node2.id] ?? "pending";
+    if (status2 === "done" || status2 === "skipped") {
+      settled.push(node2.id);
+    } else {
+      pending.push(node2.id);
+    }
+  }
+  const lastNodeId = progress.lastNodeId ?? [...graph.nodes].reverse().find((node2) => (progress.nodes[node2.id] ?? "pending") !== "pending")?.id;
+  return { ...lastNodeId !== void 0 ? { lastNodeId } : {}, settled, pending };
+}
+
 // src/domain/graph-utils.ts
 function outgoingEdges(graph, nodeId) {
   return graph.edges.filter((edge) => edge.source === nodeId);
@@ -87439,6 +87647,111 @@ function handoffs(graph, nodeId, counts) {
       ...left !== void 0 ? { usesLeft: left } : {}
     };
   });
+}
+
+// src/runtime/resume-plan.ts
+var ResumeError = class extends Error {
+  constructor(message, exitCode = 1) {
+    super(message);
+    this.exitCode = exitCode;
+    this.name = "ResumeError";
+  }
+  exitCode;
+};
+function planResume(graph, progress, request) {
+  if (request.from !== void 0 && request.only !== void 0) {
+    throw new ResumeError("--from and --only cannot be combined.", 3);
+  }
+  const named = request.from ?? request.only;
+  if (named !== void 0 && !findNode(graph, named)) {
+    throw new ResumeError(
+      `The flow has no node "${named}". Its nodes are: ${graph.nodes.map((node2) => node2.id).join(", ")}.`,
+      3
+    );
+  }
+  const reset = /* @__PURE__ */ new Set();
+  if (request.only !== void 0) {
+    reset.add(request.only);
+  } else if (request.from !== void 0) {
+    addWithDescendants(graph, reset, [request.from]);
+  } else {
+    const unfinished = graph.nodes.filter((node2) => !isSettled(progress.nodes[node2.id] ?? "pending")).map((node2) => node2.id);
+    addWithDescendants(graph, reset, unfinished);
+  }
+  const undone = /* @__PURE__ */ new Set();
+  if (request.only !== void 0) {
+    addWithDescendants(graph, undone, outgoingEdges(graph, request.only).map((edge) => edge.target));
+  }
+  const seed = {
+    state: structuredClone(progress.state),
+    settled: {},
+    edges: {},
+    forceRun: named !== void 0 ? [named] : [],
+    nodes: {},
+    ...progress.lastNodeId !== void 0 ? { lastNodeId: progress.lastNodeId } : {}
+  };
+  seed.state.input = progress.state.input;
+  for (const node2 of graph.nodes) {
+    const status2 = progress.nodes[node2.id] ?? "pending";
+    if (reset.has(node2.id)) {
+      seed.nodes[node2.id] = "pending";
+      clearNode(seed, node2.id);
+      continue;
+    }
+    if (undone.has(node2.id)) {
+      seed.nodes[node2.id] = "pending";
+      seed.settled[node2.id] = "held";
+      clearNode(seed, node2.id);
+      continue;
+    }
+    seed.nodes[node2.id] = status2;
+    seed.settled[node2.id] = settledStatus(status2);
+  }
+  for (const edge of graph.edges) {
+    if (reset.has(edge.source) || undone.has(edge.source)) {
+      delete seed.state.edgeCounts[edge.id];
+      continue;
+    }
+    const resolved = progress.edges[edge.id];
+    if (resolved) {
+      seed.edges[edge.id] = resolved;
+    }
+  }
+  return {
+    seed,
+    rerun: graph.nodes.filter((node2) => reset.has(node2.id)).map((node2) => node2.id),
+    ...request.only !== void 0 ? { stopAfter: request.only } : {},
+    ...progress.lastNodeId !== void 0 ? { stoppedAt: progress.lastNodeId } : {}
+  };
+}
+function isSettled(status2) {
+  return status2 === "done" || status2 === "skipped";
+}
+function settledStatus(status2) {
+  if (status2 === "done") {
+    return "done";
+  }
+  return status2 === "skipped" ? "skipped" : "held";
+}
+function clearNode(seed, nodeId) {
+  delete seed.state.outputs[nodeId];
+  delete seed.state.branches[nodeId];
+  delete seed.state.stoppedEarly[nodeId];
+  delete seed.state.skipped[nodeId];
+  delete seed.state.passes[nodeId];
+}
+function addWithDescendants(graph, into, starts) {
+  const queue2 = [...starts];
+  while (queue2.length > 0) {
+    const current = queue2.shift();
+    if (current === void 0 || into.has(current)) {
+      continue;
+    }
+    into.add(current);
+    for (const edge of outgoingEdges(graph, current)) {
+      queue2.push(edge.target);
+    }
+  }
 }
 
 // src/domain/output-schema.ts
@@ -129265,9 +129578,9 @@ function toJsonSchema(schema, params) {
   let result;
   if (isStandardJsonSchema(schema) && !isZodSchemaV4(schema)) result = schema["~standard"].jsonSchema.input({ target: "draft-07" });
   else if (isZodSchemaV4(schema)) {
-    const inputSchema14 = interopZodTransformInputSchema(schema, true);
-    if (isZodObjectV4(inputSchema14)) {
-      const strictSchema = interopZodObjectStrict(inputSchema14, true);
+    const inputSchema15 = interopZodTransformInputSchema(schema, true);
+    if (isZodObjectV4(inputSchema15)) {
+      const strictSchema = interopZodObjectStrict(inputSchema15, true);
       result = toJSONSchema(strictSchema, params);
     } else result = toJSONSchema(schema, params);
   } else if (isZodSchemaV3(schema)) result = zodToJsonSchema(schema);
@@ -137343,6 +137656,187 @@ async function preflightGraph(graph, config2, email3) {
   }
 }
 
+// src/app/resume-service.ts
+var ResumeService = class {
+  constructor(config2, store2, executor, email3) {
+    this.config = config2;
+    this.store = store2;
+    this.executor = executor;
+    this.email = email3;
+  }
+  config;
+  store;
+  executor;
+  email;
+  /**
+   * How a run stands, without changing anything. A resume that starts with an
+   * empty folder hands nothing over, so `freshWorkspace` lifts the workspace
+   * requirement: a run whose folder was deleted is still resumable that way.
+   */
+  async inspect(runId, options = {}) {
+    const run2 = await this.store.readRun(runId);
+    if (!run2) {
+      return null;
+    }
+    const owner = await this.store.readOwner(runId);
+    const stale = run2.status === "running" && !(owner !== null && ownerIsLive(owner));
+    const graph = await this.store.readFlow(runId);
+    const progress = await this.savedProgress(run2, graph);
+    const workspace = fs5.existsSync(this.config.workspaceFor(await this.workspaceOwner(run2)));
+    const reason = graph === null ? `Run ${runId} has no saved copy of its flow, so there is nothing to resume. Start a new run with the flow you have.` : progress === null ? `Run ${runId} has no record of how far it got, so there is nothing to resume.` : !workspace && options.freshWorkspace !== true ? `The workspace of run ${runId} was deleted, so its files cannot be handed to a new attempt. Pass --fresh-workspace (freshWorkspace in resume_run) to start the new attempt with an empty folder instead.` : void 0;
+    return {
+      run: run2,
+      resumable: reason === void 0,
+      ...reason !== void 0 ? { reason } : {},
+      stale,
+      ...graph !== null && progress !== null ? { progress: summaryOf(graph, progress) } : {}
+    };
+  }
+  /**
+   * What a resume of this run would do, before any token is spent. Throws a
+   * `ResumeError` when the run cannot be picked up, when another process holds
+   * it, or when there is nothing left to run.
+   */
+  async preview(runId, options = {}) {
+    const inspection = await this.inspect(runId, { freshWorkspace: options.freshWorkspace });
+    if (!inspection) {
+      throw new ResumeError(`No run with id "${runId}". Only a saved run can be resumed.`);
+    }
+    if (!inspection.resumable) {
+      throw new ResumeError(inspection.reason ?? `Run ${runId} cannot be resumed.`);
+    }
+    const owner = await this.store.readOwner(runId);
+    if (owner && ownerIsLive(owner) && !options.force) {
+      throw new ResumeError(
+        `Run ${runId} is still being worked on by ${describeOwner(owner)}. Stop that attempt first \u2014 cancel that run id, or Ctrl-C where it is running \u2014 or pass --force to continue anyway, which may spend twice.`
+      );
+    }
+    const graph = await this.store.readFlow(runId);
+    const progress = await this.savedProgress(inspection.run, graph);
+    const plan = planResume(graph, progress, { from: options.from, only: options.only });
+    if (plan.rerun.length === 0) {
+      throw new ResumeError(
+        `Run ${runId} has nothing left to run: every node finished. Name a node to run again \u2014 fromNodeId in the tool, --from in the CLI \u2014 and it runs with everything after it.`,
+        0
+      );
+    }
+    return { previous: inspection.run, graph, plan };
+  }
+  /** Starts the new attempt. The earlier run is claimed so two resumes cannot collide. */
+  async resume(runId, options) {
+    const preview2 = await this.preview(runId, options);
+    await preflightGraph(preview2.graph, this.config, this.email);
+    await this.store.ensureLayout();
+    const claim2 = newOwner("resume");
+    await this.claim(runId, claim2, options.force === true);
+    const previous = preview2.previous;
+    const run2 = this.store.createRun(preview2.graph, previous.input, options.source);
+    run2.resumedFrom = previous.id;
+    const scope = {
+      ...options.from ? { fromNodeId: options.from } : {},
+      ...options.only ? { onlyNodeId: options.only } : {},
+      ...options.freshWorkspace ? { freshWorkspace: true } : {}
+    };
+    if (Object.keys(scope).length > 0) {
+      run2.resume = scope;
+    }
+    if (preview2.plan.stopAfter !== void 0) {
+      run2.stoppedAfterNodeId = preview2.plan.stopAfter;
+    }
+    const workspaceFrom = await this.workspaceOwner(previous);
+    const stopped = stoppedJobs(previous.jobs ?? []);
+    if (stopped.length > 0) {
+      run2.jobs = stopped;
+      for (const job of stopped) {
+        const held = preview2.plan.seed.state.jobs[job.nodeId] ?? [];
+        preview2.plan.seed.state.jobs[job.nodeId] = [.../* @__PURE__ */ new Set([...held, job.id])];
+      }
+    }
+    let claimHeld = true;
+    const release = async () => {
+      if (!claimHeld) {
+        return;
+      }
+      claimHeld = false;
+      const current = await this.store.readOwner(previous.id).catch(() => null);
+      if (current?.pid === claim2.pid && current.kind === claim2.kind && current.runId === run2.id) {
+        await this.store.clearOwner(previous.id).catch(() => void 0);
+      }
+    };
+    try {
+      await this.store.writeOwner(previous.id, { ...claim2, runId: run2.id });
+      await this.store.writeRun(run2);
+    } catch (error62) {
+      await release();
+      throw error62;
+    }
+    const done = this.executor.execute(preview2.graph, run2, previous.input, {
+      save: true,
+      onEvent: options.onEvent,
+      signal: options.signal,
+      ...options.freshWorkspace ? {} : { reuseWorkspaceFrom: workspaceFrom },
+      resume: preview2.plan.seed,
+      ...preview2.plan.stopAfter !== void 0 ? { stopAfter: [preview2.plan.stopAfter] } : {},
+      ...stopped.length > 0 ? { restoredJobs: stopped } : {}
+    }).then(() => run2).finally(release);
+    return { run: run2, done };
+  }
+  /**
+   * The run whose folder holds the workspace a resume continues in. A chain of
+   * resumes all share the first attempt's files, until one asks for a fresh
+   * folder, which then becomes the chain's workspace in its turn.
+   */
+  async workspaceOwner(run2) {
+    let current = run2;
+    const seen = /* @__PURE__ */ new Set([run2.id]);
+    while (current.resumedFrom !== void 0 && current.resume?.freshWorkspace !== true) {
+      const previous = await this.store.readRun(current.resumedFrom);
+      if (!previous || seen.has(previous.id)) {
+        break;
+      }
+      seen.add(previous.id);
+      current = previous;
+    }
+    return current.id;
+  }
+  /** Takes the earlier run, failing rather than replacing another process's claim. */
+  async claim(runId, claim2, force) {
+    const existing = await this.store.readOwner(runId);
+    if (existing && ownerIsLive(existing)) {
+      if (!force) {
+        throw new ResumeError(`Run ${runId} is still being worked on by ${describeOwner(existing)}.`);
+      }
+      await this.store.clearOwner(runId);
+    } else if (existing) {
+      await this.store.clearOwner(runId);
+    }
+    try {
+      await this.store.writeOwner(runId, claim2, { exclusive: true });
+    } catch (error62) {
+      if (error62.code === "EEXIST") {
+        throw new ResumeError(`Another process started resuming run ${runId} at the same moment. Nothing was run.`);
+      }
+      throw error62;
+    }
+  }
+  /** The saved to-do list, rebuilt from the event log when the file is missing. */
+  async savedProgress(run2, graph) {
+    const saved = await this.store.readProgress(run2.id);
+    if (saved) {
+      return saved;
+    }
+    if (!graph) {
+      return null;
+    }
+    const events = await this.store.readEvents(run2.id);
+    return events.length === 0 ? null : progressFromEvents(graph, run2, events);
+  }
+};
+function stoppedJobs(jobs) {
+  const endedAt = (/* @__PURE__ */ new Date()).toISOString();
+  return jobs.filter((job) => job.status === "running").map((job) => ({ ...job, status: "stopped", endedAt, reason: "the run that started it stopped" }));
+}
+
 // src/app/run-service.ts
 var RunService = class {
   constructor(config2, store2, executor, email3) {
@@ -137385,8 +137879,8 @@ var import_dotenv = __toESM(require_dist2());
 import path9 from "node:path";
 
 // src/config/runtime-config.ts
-import fs5 from "node:fs";
-import os from "node:os";
+import fs6 from "node:fs";
+import os2 from "node:os";
 import path8 from "node:path";
 
 // src/providers/provider-catalog.ts
@@ -137559,13 +138053,13 @@ function resolveDataDir(override) {
   return path8.isAbsolute(configured) ? configured : path8.resolve(process.cwd(), configured);
 }
 function defaultDataDir() {
-  const current = path8.join(os.homedir(), ".leafi");
-  const legacy = path8.join(os.homedir(), ".agents-automations");
-  return !fs5.existsSync(current) && hasEntries(legacy) ? legacy : current;
+  const current = path8.join(os2.homedir(), ".leafi");
+  const legacy = path8.join(os2.homedir(), ".agents-automations");
+  return !fs6.existsSync(current) && hasEntries(legacy) ? legacy : current;
 }
 function hasEntries(dir) {
   try {
-    return fs5.readdirSync(dir).length > 0;
+    return fs6.readdirSync(dir).length > 0;
   } catch {
     return false;
   }
@@ -191766,7 +192260,7 @@ function orderModels(models, preferred) {
 
 // src/runtime/run-executor.ts
 import fsp3 from "node:fs/promises";
-import os3 from "node:os";
+import os4 from "node:os";
 import path19 from "node:path";
 
 // src/domain/model-prices.ts
@@ -192028,7 +192522,7 @@ function numberOr(value) {
 // src/tools/node-toolkit.ts
 var import_undici2 = __toESM(require_undici());
 import { spawn as spawn4 } from "node:child_process";
-import fs12 from "node:fs/promises";
+import fs13 from "node:fs/promises";
 import path16 from "node:path";
 
 // src/tools/text.ts
@@ -192064,7 +192558,7 @@ function optionalPositiveInt(args, key, options) {
 }
 
 // src/tools/tool-output.ts
-import fs10 from "node:fs/promises";
+import fs11 from "node:fs/promises";
 import path14 from "node:path";
 var TOOL_OUTPUT_DIR = ".tool-output";
 function readerFor(permissions) {
@@ -192145,8 +192639,8 @@ ${body}`;
     this.saved += 1;
     const name2 = `${fileSafe(this.options.nodeId)}-${fileSafe(tool2)}-${this.saved}.txt`;
     const dir = path14.join(this.options.workspace.root, TOOL_OUTPUT_DIR);
-    await fs10.mkdir(dir, { recursive: true });
-    await fs10.writeFile(path14.join(dir, name2), content);
+    await fs11.mkdir(dir, { recursive: true });
+    await fs11.writeFile(path14.join(dir, name2), content);
     return `${TOOL_OUTPUT_DIR}/${name2}`;
   }
 };
@@ -192193,7 +192687,7 @@ function fileSafe(value) {
 
 // src/tools/jobs.ts
 import { spawn as spawn3 } from "node:child_process";
-import fs11 from "node:fs";
+import fs12 from "node:fs";
 import fsp2 from "node:fs/promises";
 import path15 from "node:path";
 var GROUP_POLL_MS = 250;
@@ -192220,7 +192714,7 @@ var JobRegistry = class {
     const home = this.options.workspace.root;
     await fsp2.mkdir(path15.join(home, LOG_DIR), { recursive: true });
     await fsp2.mkdir(path15.join(home, "tmp"), { recursive: true });
-    const fd = fs11.openSync(path15.join(home, log), "a");
+    const fd = fs12.openSync(path15.join(home, log), "a");
     let child;
     try {
       child = spawn3(command2, {
@@ -192231,11 +192725,11 @@ var JobRegistry = class {
         stdio: ["ignore", fd, fd]
       });
     } finally {
-      fs11.closeSync(fd);
+      fs12.closeSync(fd);
     }
     const tracked = this.track({ id: id2, command: command2, nodeId, log }, timeoutMs, child, child.pid);
     child.on("error", (error62) => {
-      fs11.appendFile(path15.join(home, log), `
+      fs12.appendFile(path15.join(home, log), `
 [job could not start: ${error62.message}]
 `, () => void 0);
       tracked.finish("exited", `could not start: ${error62.message}`);
@@ -192255,6 +192749,28 @@ var JobRegistry = class {
   get(id2) {
     const tracked = this.jobs.get(id2);
     return tracked ? { ...tracked.record } : void 0;
+  }
+  /**
+   * Puts an earlier attempt's jobs on the books, already ended, so a resumed
+   * node sees them as stopped and can still read their logs. Nothing is
+   * reattached and no process is touched.
+   */
+  restore(records) {
+    for (const record2 of records) {
+      if (this.jobs.has(record2.id)) {
+        continue;
+      }
+      const tracked = {
+        record: { ...record2 },
+        ended: Promise.resolve(),
+        finish: () => void 0
+      };
+      this.jobs.set(record2.id, tracked);
+      const counter = Number.parseInt(record2.id.replace(/^job-/, ""), 10);
+      if (Number.isFinite(counter)) {
+        this.counter = Math.max(this.counter, counter);
+      }
+    }
   }
   records() {
     return [...this.jobs.values()].map((tracked) => ({ ...tracked.record }));
@@ -192761,7 +193277,7 @@ async function readFileTool(workspace, args, output2) {
   const offset = optionalByteCount(args, "offset", 0);
   const length = Math.min(optionalByteCount(args, "length", output2.limitBytes) || output2.limitBytes, output2.limitBytes);
   const resolved = await workspace.resolve(target);
-  const handle = await fs12.open(resolved, "r");
+  const handle = await fs13.open(resolved, "r");
   try {
     const { size } = await handle.stat();
     if (offset > 0 && offset >= size) {
@@ -192803,8 +193319,8 @@ async function writeFileTool(workspace, args) {
   const target = requireString(args, "path");
   const content = requireString(args, "content", { allowEmpty: true });
   const resolved = await workspace.resolve(target);
-  await fs12.mkdir(path16.dirname(resolved), { recursive: true });
-  await fs12.writeFile(resolved, content, "utf8");
+  await fs13.mkdir(path16.dirname(resolved), { recursive: true });
+  await fs13.writeFile(resolved, content, "utf8");
   return `Wrote ${Buffer.byteLength(content, "utf8")} bytes to ${target}.`;
 }
 async function runBashTool(workspace, args, limits, output2, signal, jobs) {
@@ -192826,7 +193342,7 @@ async function runBashTool(workspace, args, limits, output2, signal, jobs) {
   const timeoutMs = Math.min(seconds === void 0 ? limits.bashTimeoutMs : seconds * 1e3, maxBashTimeout(limits));
   const collectLimit = output2.saving ? output2.saveLimitBytes : output2.limitBytes;
   const home = workspace.root;
-  await fs12.mkdir(path16.join(home, "tmp"), { recursive: true });
+  await fs13.mkdir(path16.join(home, "tmp"), { recursive: true });
   return new Promise((resolve2) => {
     const child = spawn4(command2, {
       cwd: home,
@@ -193425,29 +193941,47 @@ function takenOutgoing(graph, node2, next, counts) {
   return outgoing.filter((edge) => (edge.branch ?? "").trim() === (next ?? "").trim());
 }
 
-// src/graph/run-state.ts
-function emptyRunState(input2) {
-  return { input: input2, outputs: {}, branches: {}, stoppedEarly: {}, jobs: {}, skipped: {}, edgeCounts: {}, passes: {} };
-}
-
 // src/graph/graph-compiler.ts
 async function runGraph(graph, runtime, signal, options) {
-  const state2 = emptyRunState(options.input);
-  const status2 = new Map(graph.nodes.map((node2) => [node2.id, "pending"]));
+  const seed = options.resume;
+  const state2 = seed ? structuredClone(seed.state) : emptyRunState(options.input);
+  state2.input = options.input;
+  const status2 = /* @__PURE__ */ new Map();
+  const progressNodes = {};
   const resolved = /* @__PURE__ */ new Map();
-  const triggered = /* @__PURE__ */ new Set();
+  const triggered = new Set(seed?.forceRun ?? []);
+  const stopAfter = new Set(options.stopAfter ?? []);
   const running = /* @__PURE__ */ new Map();
   const internal = new AbortController();
   const nodeSignal = AbortSignal.any([signal, internal.signal]);
   let failure2;
+  let lastNodeId = seed?.lastNodeId;
+  let stopped = false;
+  for (const node2 of graph.nodes) {
+    const settled = seed?.settled[node2.id];
+    status2.set(node2.id, settled === "done" || settled === "held" ? "done" : settled === "skipped" ? "skipped" : "pending");
+    progressNodes[node2.id] = seed?.nodes[node2.id] ?? "pending";
+  }
+  for (const [edgeId, value] of Object.entries(seed?.edges ?? {})) {
+    resolved.set(edgeId, value);
+  }
+  const emit = async () => {
+    await runtime.onProgress({
+      state: structuredClone(state2),
+      nodes: { ...progressNodes },
+      edges: Object.fromEntries(resolved),
+      ...lastNodeId !== void 0 ? { lastNodeId } : {}
+    });
+  };
   const ready = (node2) => triggered.has(node2.id) || forwardIncoming(graph, node2.id).every((edge) => resolved.has(edge.id));
   const resolve2 = (edge, value) => {
-    if (status2.get(edge.target) === "pending") {
+    if (progressNodes[edge.target] === "pending") {
       resolved.set(edge.id, value);
     }
   };
   const skip = async (node2) => {
-    status2.set(node2.id, "done");
+    status2.set(node2.id, "skipped");
+    progressNodes[node2.id] = "skipped";
     state2.skipped[node2.id] = true;
     await runtime.onNodeSkipped(node2);
     for (const edge of outgoingEdges(graph, node2.id)) {
@@ -193455,12 +193989,16 @@ async function runGraph(graph, runtime, signal, options) {
         resolve2(edge, "dead");
       }
     }
+    await emit();
   };
-  const launch = (node2) => {
+  const launch = async (node2) => {
     status2.set(node2.id, "running");
+    progressNodes[node2.id] = "running";
+    lastNodeId = node2.id;
     triggered.delete(node2.id);
     state2.passes[node2.id] = (state2.passes[node2.id] ?? 0) + 1;
     const snapshot = structuredClone(state2);
+    await emit();
     running.set(
       node2.id,
       runtime.runNode(node2, snapshot, nodeSignal).then(
@@ -193471,7 +194009,7 @@ async function runGraph(graph, runtime, signal, options) {
   };
   const pump = async () => {
     let progressed = true;
-    while (progressed && !failure2) {
+    while (progressed && !failure2 && !stopped) {
       progressed = false;
       for (const node2 of graph.nodes) {
         if (status2.get(node2.id) !== "pending" || !ready(node2)) {
@@ -193483,7 +194021,7 @@ async function runGraph(graph, runtime, signal, options) {
           await skip(node2);
           progressed = true;
         } else if (running.size < options.maxConcurrency) {
-          launch(node2);
+          await launch(node2);
           progressed = true;
         }
       }
@@ -193493,6 +194031,7 @@ async function runGraph(graph, runtime, signal, options) {
     const region = loopRegion(graph, edge);
     for (const id2 of region) {
       status2.set(id2, "pending");
+      progressNodes[id2] = "pending";
       delete state2.branches[id2];
       delete state2.skipped[id2];
       for (const incoming of forwardIncoming(graph, id2)) {
@@ -193505,6 +194044,8 @@ async function runGraph(graph, runtime, signal, options) {
   };
   const complete = async (node2, result) => {
     status2.set(node2.id, "done");
+    progressNodes[node2.id] = "done";
+    lastNodeId = node2.id;
     state2.outputs[node2.id] = result.output;
     setOrClear(state2.branches, node2.id, result.next);
     setOrClear(state2.stoppedEarly, node2.id, result.stoppedEarly ? true : void 0);
@@ -193518,6 +194059,7 @@ async function runGraph(graph, runtime, signal, options) {
       loopBack(edge);
     }
     if (loops.length > 0) {
+      await emit();
       return;
     }
     for (const edge of outgoingEdges(graph, node2.id)) {
@@ -193531,6 +194073,7 @@ async function runGraph(graph, runtime, signal, options) {
         resolve2(edge, "dead");
       }
     }
+    await emit();
   };
   await pump();
   while (running.size > 0) {
@@ -193542,11 +194085,19 @@ async function runGraph(graph, runtime, signal, options) {
     }
     if ("error" in settled) {
       failure2 ??= { error: settled.error };
+      status2.set(node2.id, "failed");
+      progressNodes[node2.id] = "failed";
+      lastNodeId = node2.id;
+      await emit();
       internal.abort();
       continue;
     }
     if (!failure2) {
       await complete(node2, settled.result);
+      if (stopAfter.has(node2.id)) {
+        stopped = true;
+        break;
+      }
       await pump();
     }
   }
@@ -193921,7 +194472,7 @@ function createEmailToolkit(options) {
 }
 
 // src/tools/workspace.ts
-import fs13 from "node:fs/promises";
+import fs14 from "node:fs/promises";
 import path17 from "node:path";
 var WorkspaceEscapeError = class extends Error {
   constructor(message) {
@@ -193937,8 +194488,8 @@ var Workspace = class _Workspace {
   root;
   rootReal;
   static async open(root) {
-    await fs13.mkdir(root, { recursive: true });
-    return new _Workspace(root, await fs13.realpath(root));
+    await fs14.mkdir(root, { recursive: true });
+    return new _Workspace(root, await fs14.realpath(root));
   }
   async resolve(target) {
     if (typeof target !== "string" || target.trim().length === 0) {
@@ -193957,8 +194508,8 @@ async function realpathOfNearestExisting(absolute) {
   let current = absolute;
   for (; ; ) {
     try {
-      await fs13.lstat(current);
-      const real = await fs13.realpath(current);
+      await fs14.lstat(current);
+      const real = await fs14.realpath(current);
       return path17.resolve(real, ...missing.reverse());
     } catch {
       const parent = path17.dirname(current);
@@ -193974,7 +194525,7 @@ async function realpathOfNearestExisting(absolute) {
 // src/runtime/run-events.ts
 import { randomUUID as randomUUID5 } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import fs14 from "node:fs/promises";
+import fs15 from "node:fs/promises";
 import path18 from "node:path";
 var RunEventSink = class _RunEventSink {
   constructor(options) {
@@ -193986,7 +194537,7 @@ var RunEventSink = class _RunEventSink {
   static async open(options) {
     const sink = new _RunEventSink(options);
     if (options.file) {
-      await fs14.mkdir(path18.dirname(options.file), { recursive: true, mode: PRIVATE_DIR_MODE });
+      await fs15.mkdir(path18.dirname(options.file), { recursive: true, mode: PRIVATE_DIR_MODE });
       sink.stream = createWriteStream(options.file, { flags: "a", mode: PRIVATE_FILE_MODE });
     }
     return sink;
@@ -194115,7 +194666,25 @@ var RunExecutor = class {
       return stopped;
     };
     try {
-      const workspace = await Workspace.open(await this.store.createRunWorkspace(run2.id));
+      if (options.save) {
+        await this.store.writeProgress(options.resume ? seededProgress(run2.id, options.resume) : newProgress(run2.id, graph, input2));
+        await this.store.writeFlow(run2.id, graph);
+        await this.store.writeOwner(run2.id, newOwner("run", run2.id));
+      }
+      if (run2.resumedFrom) {
+        const scope = run2.resume ?? {};
+        await sink.record("run_resumed", {
+          nodeId: scope.fromNodeId ?? scope.onlyNodeId,
+          payload: {
+            resumedFrom: run2.resumedFrom,
+            ...scope.fromNodeId ? { fromNodeId: scope.fromNodeId } : {},
+            ...scope.onlyNodeId ? { onlyNodeId: scope.onlyNodeId } : {},
+            ...scope.freshWorkspace ? { freshWorkspace: true } : {}
+          }
+        });
+      }
+      const workspaceRoot = options.reuseWorkspaceFrom ? this.config.workspaceFor(options.reuseWorkspaceFrom) : await this.store.createRunWorkspace(run2.id);
+      const workspace = await Workspace.open(workspaceRoot);
       for (const file2 of options.seedFiles ?? []) {
         await fsp3.copyFile(file2, path19.join(workspace.root, path19.basename(file2)));
       }
@@ -194132,6 +194701,10 @@ var RunExecutor = class {
           void sink.record(type, { nodeId: job.nodeId, payload: { ...job } }).catch(() => void 0);
         }
       });
+      if (options.restoredJobs && options.restoredJobs.length > 0) {
+        jobs.restore(options.restoredJobs);
+        run2.jobs = jobs.records();
+      }
       controller.signal.addEventListener("abort", () => void stopJobs("the run was stopped"), { once: true });
       runtimeContext = {
         graph,
@@ -194143,9 +194716,11 @@ var RunExecutor = class {
         inFlight: /* @__PURE__ */ new Set(),
         active: /* @__PURE__ */ new Set(),
         persist,
-        jobs
+        jobs,
+        save: options.save
       };
       const context = runtimeContext;
+      const owner = newOwner("run", run2.id);
       const runtime = {
         runNode: (node2, state2, signal) => this.runNode(context, node2, state2, signal),
         onEdgeTaken: async (sourceId, targetId, branch, use) => {
@@ -194156,18 +194731,27 @@ var RunExecutor = class {
         },
         onNodeSkipped: async (node2) => {
           await sink.record("node_skipped", { nodeId: node2.id, payload: { label: node2.label } });
+        },
+        onProgress: async (snapshot) => {
+          if (!options.save) {
+            return;
+          }
+          await this.store.writeProgress(toProgress(run2.id, snapshot));
+          await this.store.writeOwner(run2.id, { ...owner, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
         }
       };
       const finalState = await runGraph(graph, runtime, controller.signal, {
         input: input2,
-        maxConcurrency: this.config.maxParallelNodes
+        maxConcurrency: this.config.maxParallelNodes,
+        ...options.resume ? { resume: options.resume } : {},
+        ...options.stopAfter ? { stopAfter: options.stopAfter } : {}
       });
       await settleWithin(context.inFlight, DRAIN_TIMEOUT_MS2);
       const stopped = await stopJobs("the run ended");
       if (stopped.length > 0) {
         this.logger.info(`Stopped ${stopped.length} background job(s) still running at the end: ${stopped.map((job) => job.id).join(", ")}.`);
       }
-      run2.outputs = finalState.outputs;
+      run2.outputs = { ...run2.outputs, ...finalState.outputs };
       run2.status = "completed";
       run2.finishedAt = (/* @__PURE__ */ new Date()).toISOString();
       await sink.record("run_completed", {
@@ -194188,7 +194772,10 @@ var RunExecutor = class {
       this.active.delete(run2.id);
       await stopJobs("the run ended");
       run2.finishedAt ??= (/* @__PURE__ */ new Date()).toISOString();
-      const personOutput = personOutputOf(graph, run2.outputs);
+      if (options.save) {
+        await this.store.clearOwner(run2.id).catch(() => void 0);
+      }
+      const personOutput = personOutputOf(graph, run2.outputs, run2.stoppedAfterNodeId);
       if (personOutput) {
         run2.personOutput = personOutput;
       }
@@ -194253,9 +194840,9 @@ var RunExecutor = class {
         toolkit,
         systemPrompt: buildSystemPrompt(graph, node2, handoffs(graph, node2.id, state2.edgeCounts), {
           workspaceRoot: workspace.root,
-          platform: `${os3.platform()} ${os3.release()} (${os3.arch()})`
+          platform: `${os4.platform()} ${os4.release()} (${os4.arch()})`
         }),
-        inputMessage: buildNodeInput(graph, node2, state2) + await handedJobsSection(node2, nodeJobs),
+        inputMessage: await this.nodeInputText(context, node2, state2, nodeJobs),
         branches,
         maxIterations: node2.maxIterations ?? this.config.maxNodeIterations,
         signal,
@@ -194334,6 +194921,23 @@ var RunExecutor = class {
       await email3?.dispose();
       await mcp2?.dispose();
     }
+  }
+  /**
+   * The exact text a node is given, saved as it starts as the record of what it
+   * saw. A resumed node rebuilds it from the saved state instead of replaying the
+   * saved text: the state is what makes the two match, and where it legitimately
+   * differs — a predecessor that answered differently this time, or a job that has
+   * since stopped — the rebuilt text is the true one.
+   */
+  async nodeInputText(context, node2, state2, jobs) {
+    const pass = state2.passes?.[node2.id] ?? 1;
+    const text = buildNodeInput(context.graph, node2, state2) + await handedJobsSection(node2, jobs);
+    if (context.save) {
+      await this.store.writeNodeInput(context.run.id, node2.id, pass, text).catch((error62) => {
+        this.logger.error(`Could not save the input for "${node2.label}": ${describeError2(error62)}`);
+      });
+    }
+    return text;
   }
   /**
    * Records what a node spent against its own model, then re-derives the run
@@ -194481,6 +195085,14 @@ async function handedJobsSection(node2, jobs) {
   }
   return lines.join("\n");
 }
+function seededProgress(runId, seed) {
+  return toProgress(runId, {
+    state: seed.state,
+    nodes: seed.nodes,
+    edges: seed.edges,
+    ...seed.lastNodeId !== void 0 ? { lastNodeId: seed.lastNodeId } : {}
+  });
+}
 function addUsage(earlier, pass) {
   const sum = (a, b) => a === void 0 && b === void 0 ? void 0 : (a ?? 0) + (b ?? 0);
   const priced = earlier.usd !== void 0 && pass.usd !== void 0;
@@ -194505,10 +195117,16 @@ function addUsage(earlier, pass) {
   }
   return merged;
 }
-function personOutputOf(graph, outputs) {
+function personOutputOf(graph, outputs, stoppedAfterNodeId) {
   for (const node2 of graph.nodes) {
+    if (node2.audience !== "person") {
+      continue;
+    }
+    if (stoppedAfterNodeId !== void 0 && node2.id !== stoppedAfterNodeId) {
+      continue;
+    }
     const output2 = outputs[node2.id];
-    if (node2.audience === "person" && output2 !== void 0) {
+    if (output2 !== void 0) {
       return { nodeId: node2.id, output: output2 };
     }
   }
@@ -194556,6 +195174,10 @@ var FLAGS = {
   "no-save": { takesValue: false, description: "Do not persist run metadata or events." },
   diagram: { takesValue: false, description: "Print the flow diagram before running." },
   "no-diagram": { takesValue: false, description: "Do not print the flow diagram before running." },
+  from: { takesValue: true, description: "resume: run this node and everything after it again." },
+  only: { takesValue: true, description: "resume: run this node again and nothing after it." },
+  "fresh-workspace": { takesValue: false, description: "resume: start the new attempt with an empty workspace." },
+  force: { takesValue: false, description: "resume: continue a run another process is still working on." },
   help: { takesValue: false, description: "Show help for a command." },
   version: { takesValue: false, description: "Print the version and exit." },
   provider: { takesValue: true, description: "init: openai | anthropic | google | openrouter." },
@@ -194669,9 +195291,12 @@ Commands:
                               --strict makes design warnings exit 2 too.
   schema [example]            Print the flow JSON Schema, or a runnable example.
   run --graph <path|->        Execute a flow and wait for the result.
+  resume <run-id> [--from <node>] [--only <node>]
+                              Continue a run where it stopped, running again
+                              only the nodes that did not finish.
   graph --graph <path|->      Print the flow as ASCII, Mermaid or DOT.
   providers                   List configured providers and their models.
-  runs [list|show <id>]       Inspect persisted runs.`;
+  runs [list|show <id>]       Inspect persisted runs, and which can be resumed.`;
 var EXIT_CODES = `Exit codes:
   0  success        Run reached "completed".
   1  run failed     The flow ran but failed or was cancelled.
@@ -194824,10 +195449,50 @@ Draws the flow. The ascii format is the default and fits a terminal.
 Lists the providers whose API key is configured, with the models each offers.
 The list is fetched live and falls back to the static catalog.
 `;
+    case "resume":
+      return `leafi resume <run-id> [--from <node>|--only <node>] [--fresh-workspace] [--force]
+                    [--json] [--events <ndjson|none|pretty>] [--diagram|--no-diagram]
+
+Continues a run where it stopped, as a new run that points back at the old one
+(resumedFrom). Only the nodes that did not finish run again and cost money;
+finished work is kept, including what earlier nodes downloaded or wrote.
+
+A node that runs again starts a fresh conversation with the input it had the
+first time. Its old output is removed when it starts, and what it spends adds to
+what it spent before. The workspace is the earlier run's, unless --fresh-workspace.
+
+  (no flag)          continue from the first unfinished node
+  --from <node>      run this node and everything after it again
+  --only <node>      run this node again, and stop; the nodes after it do not run
+
+Flags:
+  --from <node>           Node id to run again with its successors.
+  --only <node>           Node id to run again on its own.
+  --fresh-workspace       Start with an empty workspace instead of the earlier one.
+  --force                 Continue even though another process is working on the run.
+  --json                  Force machine-readable output (implied off a TTY).
+  --events <mode>         ndjson (default off a TTY) | pretty (default on a TTY) | none.
+  --diagram / --no-diagram  Print the flow diagram before running.
+  --help                  Show this help.
+
+A run made with --no-save has no record and cannot be resumed. Resuming a
+finished run with no --from does nothing and says so.
+
+${EXIT_CODES}
+
+${OUTPUT_CONTRACT}
+
+${RUNTIME}
+
+${providerCatalogText()}
+`;
     case "runs":
       return `leafi runs [list|show <id>]
 
-Lists persisted runs, or prints one run's metadata and events.
+Lists persisted runs, or prints one run's metadata and events. Each run says
+whether it can be resumed, and a run left running by a dead process is marked
+stale. "runs show" also says which node was last, what is settled and what is
+still pending.
 `;
     default:
       return globalHelp();
@@ -194965,7 +195630,7 @@ async function runGraph2(parsed, context) {
 }
 
 // src/cli/init.ts
-import fs15 from "node:fs/promises";
+import fs16 from "node:fs/promises";
 import path20 from "node:path";
 
 // src/app/starter-flow.ts
@@ -195267,8 +195932,8 @@ async function runInit(parsed) {
   const dataDir = resolveDataDir(readOptionalFlag(parsed, "data-dir"));
   const envFlag = readOptionalFlag(parsed, "env-file");
   const envFile = envFlag ? path20.resolve(process.cwd(), envFlag) : path20.join(dataDir, ".env");
-  await fs15.mkdir(dataDir, { recursive: true, mode: PRIVATE_DIR_MODE });
-  await fs15.chmod(dataDir, PRIVATE_DIR_MODE);
+  await fs16.mkdir(dataDir, { recursive: true, mode: PRIVATE_DIR_MODE });
+  await fs16.chmod(dataDir, PRIVATE_DIR_MODE);
   const provider = await chooseProvider(parsed, interactive);
   const envKey = catalogEntry(provider).envKey;
   const keyInEnv = Boolean(process.env[envKey]?.trim());
@@ -195306,20 +195971,20 @@ async function chooseProvider(parsed, interactive) {
   return picked?.id ?? DEFAULT_PROVIDER;
 }
 async function writeEnvFile(file2, envKey, key) {
-  const existing = await fs15.readFile(file2, "utf8").catch(() => void 0);
+  const existing = await fs16.readFile(file2, "utf8").catch(() => void 0);
   if (existing !== void 0 && key.length === 0) {
     return "kept";
   }
   const base = existing ?? ENV_TEMPLATE;
   const content = key.length === 0 ? base : setEnvValues(base, { [envKey]: key });
-  await fs15.mkdir(path20.dirname(file2), { recursive: true, mode: PRIVATE_DIR_MODE });
-  await fs15.writeFile(file2, content, { encoding: "utf8", mode: PRIVATE_FILE_MODE });
-  await fs15.chmod(file2, PRIVATE_FILE_MODE);
+  await fs16.mkdir(path20.dirname(file2), { recursive: true, mode: PRIVATE_DIR_MODE });
+  await fs16.writeFile(file2, content, { encoding: "utf8", mode: PRIVATE_FILE_MODE });
+  await fs16.chmod(file2, PRIVATE_FILE_MODE);
   return existing === void 0 ? "created" : "updated";
 }
 async function writeIfMissing(file2, content) {
   try {
-    await fs15.writeFile(file2, content, { encoding: "utf8", flag: "wx" });
+    await fs16.writeFile(file2, content, { encoding: "utf8", flag: "wx" });
     return "created";
   } catch (error62) {
     if (error62.code === "EEXIST") {
@@ -195364,9 +196029,6 @@ async function runProviders(parsed, context) {
 `);
   return EXIT.success;
 }
-
-// src/cli/run.ts
-import fs16 from "node:fs/promises";
 
 // src/domain/flow-estimate.ts
 var MINIMUM_NOTE = "Minimum only: a lower bound, not a forecast. It counts one pass of each node; a node with maxPasses can run that many times because of an edge limit. Agents loop and every iteration re-sends the context so far, so a real run spends more, by an amount that varies with the flow and the model. Compare with the run's costUsd.";
@@ -195701,6 +196363,7 @@ function validateFlow(graph, config2) {
 }
 
 // src/cli/run.ts
+import fs17 from "node:fs/promises";
 var EVENT_MODES = ["ndjson", "pretty", "none"];
 async function runRun(parsed, context) {
   assertFlags(
@@ -195841,6 +196504,9 @@ function emitResult(run2, machineReadable, minimum) {
       status: run2.status,
       outputs: run2.outputs,
       ...run2.personOutput ? { personOutput: run2.personOutput } : {},
+      ...run2.resumedFrom ? { resumedFrom: run2.resumedFrom } : {},
+      ...run2.resume ? { resume: run2.resume } : {},
+      ...run2.stoppedAfterNodeId ? { stoppedAfterNodeId: run2.stoppedAfterNodeId } : {},
       startedAt: run2.startedAt,
       finishedAt: run2.finishedAt,
       ...run2.usage ? { usage: run2.usage } : {},
@@ -195864,6 +196530,12 @@ function emitResult(run2, machineReadable, minimum) {
 }
 function formatResult(run2) {
   const lines = [`Run ${run2.status}.`];
+  if (run2.resumedFrom) {
+    lines.push(`Continued from run ${run2.resumedFrom}.`);
+  }
+  if (run2.stoppedAfterNodeId) {
+    lines.push(`Stopped after "${run2.stoppedAfterNodeId}": the nodes after it did not run.`);
+  }
   if (run2.stoppedEarlyNodes) {
     lines.push(`Partial: ${run2.stoppedEarlyNodes.join(", ")} ran out of model calls and handed over what they had.`);
   }
@@ -195897,12 +196569,120 @@ async function readRunInput(parsed) {
   }
   if (file2 !== void 0) {
     try {
-      return await fs16.readFile(file2, "utf8");
+      return await fs17.readFile(file2, "utf8");
     } catch {
       throw new FlowError(`Could not read the input file "${file2}".`);
     }
   }
   return inline ?? "";
+}
+
+// src/cli/resume.ts
+async function runResume(parsed, context) {
+  assertFlags(parsed, [
+    "from",
+    "only",
+    "fresh-workspace",
+    "force",
+    "json",
+    "events",
+    "diagram",
+    "no-diagram",
+    ...GLOBAL_FLAGS
+  ]);
+  const [runId, ...extra] = parsed.positionals;
+  if (!runId) {
+    throw new UsageError('"leafi resume" needs a run id.');
+  }
+  if (extra.length > 0) {
+    throw new UsageError(`Unexpected argument "${extra[0]}".`);
+  }
+  const options = {
+    from: readOptionalFlag(parsed, "from"),
+    only: readOptionalFlag(parsed, "only"),
+    freshWorkspace: readBooleanFlag(parsed, "fresh-workspace"),
+    force: readBooleanFlag(parsed, "force")
+  };
+  const machineReadable = readBooleanFlag(parsed, "json") || !process.stdout.isTTY;
+  const eventMode = readEventMode(parsed);
+  let preview2;
+  try {
+    preview2 = await context.resumes.preview(runId, options);
+  } catch (error62) {
+    if (error62 instanceof ResumeError) {
+      process.stderr.write(`${error62.message}
+`);
+      return error62.exitCode === 0 ? EXIT.success : error62.exitCode === 3 ? EXIT.usage : EXIT.runFailed;
+    }
+    throw error62;
+  }
+  const { graph, plan, previous } = preview2;
+  const validation = validateFlow(graph, context.config);
+  if (!validation.ok) {
+    process.stderr.write(`${JSON.stringify({ ok: false, issues: validation.issues })}
+`);
+    return EXIT.invalidInput;
+  }
+  for (const warning2 of validation.warnings.filter((entry) => entry.code === "parallel-limit-one")) {
+    process.stderr.write(`Warning: ${warning2.message} ${warning2.hint}
+`);
+  }
+  if (shouldDrawDiagram(parsed, eventMode)) {
+    process.stderr.write(`${renderFlow(graph, "ascii")}
+
+`);
+  }
+  announce(previous.id, graph, plan, validation.minimum?.totalTokens);
+  const controller = new AbortController();
+  const onSignal = () => controller.abort();
+  process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal);
+  const labels = new Map(graph.nodes.map((node2) => [node2.id, node2.label]));
+  try {
+    const started = await context.resumes.resume(runId, {
+      ...options,
+      source: "cli",
+      signal: controller.signal,
+      onEvent: (event) => emitEvent(event, eventMode, labels)
+    });
+    const finished = await started.done;
+    emitResult(finished, machineReadable, validation.minimum);
+    return finished.status === "completed" ? EXIT.success : EXIT.runFailed;
+  } catch (error62) {
+    if (error62 instanceof PreflightError) {
+      process.stderr.write(`${error62.message}
+`);
+      return error62.exitCode;
+    }
+    if (error62 instanceof ResumeError) {
+      process.stderr.write(`${error62.message}
+`);
+      return error62.exitCode === 0 ? EXIT.success : error62.exitCode === 3 ? EXIT.usage : EXIT.runFailed;
+    }
+    throw error62;
+  } finally {
+    process.removeListener("SIGINT", onSignal);
+    process.removeListener("SIGTERM", onSignal);
+  }
+}
+function announce(previousRunId, graph, plan, minimumTokens) {
+  const labelOf2 = (id2) => graph.nodes.find((node2) => node2.id === id2)?.label ?? id2;
+  const rerun = graph.nodes.filter((node2) => plan.rerun.includes(node2.id));
+  const kept = graph.nodes.filter((node2) => !plan.rerun.includes(node2.id));
+  const scope = plan.stopAfter !== void 0 ? `only "${labelOf2(plan.stopAfter)}", then stop` : plan.stoppedAt !== void 0 ? `continuing run ${previousRunId}, which stopped at "${labelOf2(plan.stoppedAt)}"` : `continuing run ${previousRunId}`;
+  const lines = [
+    `Resuming: ${scope}.`,
+    `Runs again: ${rerun.map((node2) => `${node2.label} (${node2.model})`).join(", ")}.`,
+    `Kept as it is: ${kept.map((node2) => node2.label).join(", ") || "nothing"}.`
+  ];
+  if (minimumTokens !== void 0) {
+    lines.push(
+      `Minimum ${minimumTokens} tokens for one pass of each node: a lower bound, not a forecast. Only the nodes listed above cost anything.`
+    );
+  }
+  process.stderr.write(`${lines.join("\n")}
+
+`);
 }
 
 // src/cli/runs.ts
@@ -195914,7 +196694,11 @@ async function runRuns(parsed, context) {
   }
   if (action === void 0 || action === "list") {
     const runs = await context.runs.listRuns();
-    writeJson(runs);
+    const rows = [];
+    for (const run2 of runs) {
+      rows.push(await withStanding(run2, context));
+    }
+    writeJson(rows);
     return EXIT.success;
   }
   if (action === "show") {
@@ -195926,10 +196710,20 @@ async function runRuns(parsed, context) {
       throw new UsageError(`No run with id "${id2}".`);
     }
     const events = await context.store.readEvents(id2);
-    writeJson({ ...run2, events });
+    writeJson({ ...await withStanding(run2, context), events });
     return EXIT.success;
   }
   throw new UsageError(`Unknown runs action "${action}". Use "runs" or "runs show <id>".`);
+}
+async function withStanding(run2, context) {
+  const inspection = await context.resumes.inspect(run2.id);
+  return {
+    ...run2,
+    resumable: inspection?.resumable ?? false,
+    ...inspection?.reason !== void 0 ? { resumableReason: inspection.reason } : {},
+    ...inspection?.stale ? { stale: true } : {},
+    ...inspection?.progress !== void 0 ? { progress: inspection.progress } : {}
+  };
 }
 function writeJson(value) {
   process.stdout.write(`${JSON.stringify(value, null, 2)}
@@ -196132,29 +196926,29 @@ import path24 from "node:path";
 // src/mcp/settings.ts
 var import_dotenv2 = __toESM(require_dist2());
 import fsSync from "node:fs";
-import fs18 from "node:fs/promises";
+import fs19 from "node:fs/promises";
 import path23 from "node:path";
 
 // src/mcp/hermes-home.ts
-import fs17 from "node:fs";
-import os4 from "node:os";
+import fs18 from "node:fs";
+import os5 from "node:os";
 import path21 from "node:path";
 var HERMES_PLUGIN_NAME = "leafi";
 function hermesHome() {
   const home = process.env.HERMES_HOME?.trim();
   if (home) {
-    return home.replace(/^~(?=$|[\\/])/, os4.homedir());
+    return home.replace(/^~(?=$|[\\/])/, os5.homedir());
   }
   if (process.platform === "win32") {
-    return path21.join(process.env.LOCALAPPDATA?.trim() || path21.join(os4.homedir(), "AppData", "Local"), "hermes");
+    return path21.join(process.env.LOCALAPPDATA?.trim() || path21.join(os5.homedir(), "AppData", "Local"), "hermes");
   }
-  return path21.join(os4.homedir(), ".hermes");
+  return path21.join(os5.homedir(), ".hermes");
 }
 function hermesEnvFile() {
   return path21.join(hermesHome(), ".env");
 }
 function hermesPluginInstalled() {
-  return fs17.existsSync(path21.join(hermesHome(), "plugins", HERMES_PLUGIN_NAME));
+  return fs18.existsSync(path21.join(hermesHome(), "plugins", HERMES_PLUGIN_NAME));
 }
 
 // src/mcp/policy.ts
@@ -196276,7 +197070,7 @@ function parsePermissionList(flag, text) {
 }
 async function readIfPresent(file2) {
   try {
-    return await fs18.readFile(file2, "utf8");
+    return await fs19.readFile(file2, "utf8");
   } catch (error62) {
     if (error62.code === "ENOENT") {
       return void 0;
@@ -196285,15 +197079,15 @@ async function readIfPresent(file2) {
   }
 }
 async function writePrivate(file2, content) {
-  const target = await fs18.realpath(file2).catch(() => file2);
-  await fs18.mkdir(path23.dirname(target), { recursive: true, mode: PRIVATE_DIR_MODE });
+  const target = await fs19.realpath(file2).catch(() => file2);
+  await fs19.mkdir(path23.dirname(target), { recursive: true, mode: PRIVATE_DIR_MODE });
   const temp = `${target}.${process.pid}.tmp`;
   try {
-    await fs18.writeFile(temp, content, { encoding: "utf8", mode: PRIVATE_FILE_MODE, flag: "wx" });
-    await fs18.chmod(temp, PRIVATE_FILE_MODE);
-    await fs18.rename(temp, target);
+    await fs19.writeFile(temp, content, { encoding: "utf8", mode: PRIVATE_FILE_MODE, flag: "wx" });
+    await fs19.chmod(temp, PRIVATE_FILE_MODE);
+    await fs19.rename(temp, target);
   } finally {
-    await fs18.rm(temp, { force: true });
+    await fs19.rm(temp, { force: true });
   }
 }
 function hermesSettingsFile() {
@@ -196454,7 +197248,7 @@ function writeJson3(value) {
 }
 
 // src/cli/main.ts
-var FLOW_COMMANDS = ["validate", "schema", "run", "graph", "providers", "runs"];
+var FLOW_COMMANDS = ["validate", "schema", "run", "resume", "graph", "providers", "runs"];
 async function runCli(argv) {
   try {
     process.exitCode = await dispatch(parseArgv(argv));
@@ -196498,6 +197292,8 @@ ${globalHelp()}`);
       return runSchema(parsed);
     case "run":
       return runRun(parsed, context);
+    case "resume":
+      return runResume(parsed, context);
     case "graph":
       return runGraph2(parsed, context);
     case "providers":
@@ -196523,6 +197319,7 @@ function buildContext(parsed) {
     config: config2,
     flows: new FlowService(),
     runs: new RunService(config2, store2, executor, email3),
+    resumes: new ResumeService(config2, store2, executor, email3),
     store: store2,
     providers: new ProviderService(config2)
   };
@@ -196564,8 +197361,8 @@ import path26 from "node:path";
 
 // src/mcp/agents.ts
 import { spawn as spawn5 } from "node:child_process";
-import fs19 from "node:fs";
-import os5 from "node:os";
+import fs20 from "node:fs";
+import os6 from "node:os";
 import path25 from "node:path";
 var SERVER_NAME = "leafi";
 var DEFAULT_PLUGIN_SOURCE = "Bruce-Hopkins/leafi/hermes-plugin";
@@ -196580,7 +197377,7 @@ async function findAgents(pluginSource = process.env.LEAFI_PLUGIN_SOURCE?.trim()
     agents.push(claudeCodeAgent(claude));
   }
   for (const app of configFileApps()) {
-    if (fs19.existsSync(app.dir)) {
+    if (fs20.existsSync(app.dir)) {
       agents.push(configFileAgent(app, await readMcpConfig(app.file)));
     }
   }
@@ -196595,8 +197392,8 @@ function findCommand(name2) {
     for (const extension of extensions2) {
       const file2 = path25.join(dir, `${name2}${extension}`);
       try {
-        fs19.accessSync(file2, fs19.constants.X_OK);
-        if (fs19.statSync(file2).isFile()) {
+        fs20.accessSync(file2, fs20.constants.X_OK);
+        if (fs20.statSync(file2).isFile()) {
           return file2;
         }
       } catch {
@@ -196676,16 +197473,16 @@ function claudeCodeAgent(command2) {
   };
 }
 function claudeCodeHasServer(name2 = SERVER_NAME) {
-  const dir = process.env.CLAUDE_CONFIG_DIR?.trim() || os5.homedir();
+  const dir = process.env.CLAUDE_CONFIG_DIR?.trim() || os6.homedir();
   try {
-    const config2 = JSON.parse(fs19.readFileSync(path25.join(dir, ".claude.json"), "utf8"));
+    const config2 = JSON.parse(fs20.readFileSync(path25.join(dir, ".claude.json"), "utf8"));
     return isObject3(config2) && isObject3(config2.mcpServers) && name2 in config2.mcpServers;
   } catch {
     return false;
   }
 }
 function configFileApps() {
-  const home = os5.homedir();
+  const home = os6.homedir();
   const desktop = process.platform === "darwin" ? path25.join(home, "Library", "Application Support", "Claude") : process.platform === "win32" ? path25.join(process.env.APPDATA?.trim() || path25.join(home, "AppData", "Roaming"), "Claude") : path25.join(process.env.XDG_CONFIG_HOME?.trim() || path25.join(home, ".config"), "Claude");
   return [
     { id: "claude-desktop", name: "Claude Desktop", dir: desktop, file: path25.join(desktop, "claude_desktop_config.json") },
@@ -196757,7 +197554,7 @@ function isObject3(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function tilde(file2) {
-  const home = os5.homedir();
+  const home = os6.homedir();
   return file2.startsWith(home + path25.sep) ? `~${file2.slice(home.length)}` : file2;
 }
 function run(command2, args, stdio) {
@@ -197045,12 +197842,14 @@ function safely(call) {
 // src/mcp/run-manager.ts
 var NODE_SETTLED = /* @__PURE__ */ new Set(["node_completed", "node_failed", "node_skipped"]);
 var RunManager = class {
-  constructor(runs, store2, policy) {
+  constructor(runs, resumes, store2, policy) {
     this.runs = runs;
+    this.resumes = resumes;
     this.store = store2;
     this.policy = policy;
   }
   runs;
+  resumes;
   store;
   policy;
   active = /* @__PURE__ */ new Map();
@@ -197060,24 +197859,48 @@ var RunManager = class {
   feed = new RunFeed();
   /** `granted` holds the permissions the person allowed for this run only. */
   async start(graph, input2, granted) {
-    const running = this.active.size + this.starting;
-    if (running >= this.policy.maxConcurrentRuns) {
-      throw new PolicyError(
-        `The MCP server is already running ${running} flow(s); its limit is ${this.policy.maxConcurrentRuns}.`
-      );
-    }
-    assertFlowAllowed(graph, this.policy, granted);
-    this.starting += 1;
-    const controller = new AbortController();
-    let started;
-    try {
-      started = await this.runs.start(graph, input2, {
+    return this.launch(async (controller) => {
+      assertFlowAllowed(graph, this.policy, granted);
+      return this.runs.start(graph, input2, {
         save: true,
         source: "mcp",
         signal: controller.signal,
         // Called after each event is written to the log, so a woken reader finds it there.
         onEvent: (event) => this.feed.publish(event)
       });
+    });
+  }
+  /**
+   * Continues a saved run. There is no `force`: when another process holds the
+   * run the resume is refused and points at `cancel_run`, so an agent cannot
+   * spend twice by accident.
+   */
+  async resume(runId, options, granted) {
+    return this.launch(async (controller) => {
+      const preview2 = await this.resumes.preview(runId, options);
+      assertFlowAllowed(preview2.graph, this.policy, granted);
+      return this.resumes.resume(runId, {
+        ...options,
+        force: false,
+        source: "mcp",
+        signal: controller.signal,
+        onEvent: (event) => this.feed.publish(event)
+      });
+    });
+  }
+  /** Takes a run slot before the first await, so every start and resume that arrives meanwhile sees it as spent. */
+  async launch(work) {
+    const running = this.active.size + this.starting;
+    if (running >= this.policy.maxConcurrentRuns) {
+      throw new PolicyError(
+        `The MCP server is already running ${running} flow(s); its limit is ${this.policy.maxConcurrentRuns}.`
+      );
+    }
+    this.starting += 1;
+    const controller = new AbortController();
+    let started;
+    try {
+      started = await work(controller);
     } finally {
       this.starting -= 1;
     }
@@ -197097,7 +197920,7 @@ var RunManager = class {
   }
   async list(limit4) {
     const stored = await this.runs.listRuns();
-    const visible = stored.filter((run2) => run2.status !== "running" || this.active.has(run2.id));
+    const visible = [...stored];
     for (const active of this.active.values()) {
       if (!visible.some((run2) => run2.id === active.run.id)) {
         visible.push(active.run);
@@ -202645,12 +203468,12 @@ var McpServer = class {
     }
     return registeredPrompt;
   }
-  _createRegisteredTool(name2, title, description, inputSchema14, outputSchema, annotations, execution, _meta, handler) {
+  _createRegisteredTool(name2, title, description, inputSchema15, outputSchema, annotations, execution, _meta, handler) {
     validateAndWarnToolName(name2);
     const registeredTool = {
       title,
       description,
-      inputSchema: getZodSchemaObject(inputSchema14),
+      inputSchema: getZodSchemaObject(inputSchema15),
       outputSchema: getZodSchemaObject(outputSchema),
       annotations,
       execution,
@@ -202701,7 +203524,7 @@ var McpServer = class {
       throw new Error(`Tool ${name2} is already registered`);
     }
     let description;
-    let inputSchema14;
+    let inputSchema15;
     let outputSchema;
     let annotations;
     if (typeof rest[0] === "string") {
@@ -202710,7 +203533,7 @@ var McpServer = class {
     if (rest.length > 1) {
       const firstArg = rest[0];
       if (isZodRawShapeCompat(firstArg)) {
-        inputSchema14 = rest.shift();
+        inputSchema15 = rest.shift();
         if (rest.length > 1 && typeof rest[0] === "object" && rest[0] !== null && !isZodRawShapeCompat(rest[0])) {
           annotations = rest.shift();
         }
@@ -202722,7 +203545,7 @@ var McpServer = class {
       }
     }
     const callback = rest[0];
-    return this._createRegisteredTool(name2, void 0, description, inputSchema14, outputSchema, annotations, { taskSupport: "forbidden" }, void 0, callback);
+    return this._createRegisteredTool(name2, void 0, description, inputSchema15, outputSchema, annotations, { taskSupport: "forbidden" }, void 0, callback);
   }
   /**
    * Registers a tool with a config object and callback.
@@ -202731,8 +203554,8 @@ var McpServer = class {
     if (this._registeredTools[name2]) {
       throw new Error(`Tool ${name2} is already registered`);
     }
-    const { title, description, inputSchema: inputSchema14, outputSchema, annotations, _meta } = config2;
-    return this._createRegisteredTool(name2, title, description, inputSchema14, outputSchema, annotations, { taskSupport: "forbidden" }, _meta, cb);
+    const { title, description, inputSchema: inputSchema15, outputSchema, annotations, _meta } = config2;
+    return this._createRegisteredTool(name2, title, description, inputSchema15, outputSchema, annotations, { taskSupport: "forbidden" }, _meta, cb);
   }
   prompt(name2, ...rest) {
     if (this._registeredPrompts[name2]) {
@@ -202889,6 +203712,9 @@ async function withToolErrors(operation, context) {
     return await operation();
   } catch (error62) {
     if (error62 instanceof FlowError || error62 instanceof FlowFormatError || error62 instanceof UsageError) {
+      return context.results.error(error62.message);
+    }
+    if (error62 instanceof ResumeError) {
       return context.results.error(error62.message);
     }
     if (error62 instanceof PreflightError || error62 instanceof PolicyError) {
@@ -203144,7 +203970,7 @@ var inputSchema6 = external_exports2.object({
 });
 var getRunTool = {
   name: "get_run",
-  description: "Get a run by id: status, outputs, personOutput (the person-facing deliverable), usage, cost, background jobs and any error.",
+  description: 'Get a run by id: status, outputs, personOutput (the person-facing deliverable), usage, cost, background jobs and any error. Also says whether the run can be resumed ("resumable", with "resumableReason" when not), which run it continued ("resumedFrom"), and where it stopped: "progress.lastNodeId" with the nodes settled and still pending.',
   inputSchema: inputSchema6,
   annotations: { readOnlyHint: true },
   async handle(input2, context) {
@@ -203152,7 +203978,14 @@ var getRunTool = {
     if (!run2) {
       return context.results.error(`No run with id "${input2.runId}".`);
     }
-    return context.results.json(run2);
+    const inspection = await context.resumes.inspect(run2.id);
+    return context.results.json({
+      ...run2,
+      resumable: inspection?.resumable ?? false,
+      ...inspection?.reason !== void 0 ? { resumableReason: inspection.reason } : {},
+      ...inspection?.stale ? { stale: true } : {},
+      ...inspection?.progress !== void 0 ? { progress: inspection.progress } : {}
+    });
   }
 };
 
@@ -203186,11 +204019,22 @@ var inputSchema9 = external_exports2.object({
 });
 var listRunsTool = {
   name: "list_runs",
-  description: "List recent runs, newest first.",
+  description: 'List recent runs, newest first. Each says whether it can be resumed ("resumable"), and a run left "running" by a process that stopped is marked "stale": it will never finish, and resume_run takes it over.',
   inputSchema: inputSchema9,
   annotations: { readOnlyHint: true },
   async handle(input2, context) {
-    return context.results.json(await context.runManager.list(input2.limit ?? 20));
+    const runs = await context.runManager.list(input2.limit ?? 20);
+    const rows = [];
+    for (const run2 of runs) {
+      const inspection = await context.resumes.inspect(run2.id);
+      rows.push({
+        ...run2,
+        resumable: inspection?.resumable ?? false,
+        ...inspection?.reason !== void 0 ? { resumableReason: inspection.reason } : {},
+        ...inspection?.stale ? { stale: true } : {}
+      });
+    }
+    return context.results.json(rows);
   }
 };
 
@@ -203317,8 +204161,52 @@ async function save(context, granted) {
   }
 }
 
-// src/mcp/tools/start-run.ts
+// src/mcp/tools/resume-run.ts
 var inputSchema11 = external_exports2.object({
+  runId: external_exports2.string().min(1).describe("The run to continue. It must be a saved run."),
+  fromNodeId: external_exports2.string().min(1).optional().describe("Run this node and everything after it again. Absent: continue from the first unfinished node."),
+  onlyNodeId: external_exports2.string().min(1).optional().describe("Run this node again and stop. The nodes after it do not run, so there may be no personOutput."),
+  freshWorkspace: external_exports2.boolean().optional().describe("Start the new attempt with an empty workspace instead of the earlier one.")
+});
+var resumeRunTool = {
+  name: "resume_run",
+  description: 'Continue a saved run where it stopped, as a new run that points back at the old one ("resumedFrom"). Only the nodes that did not finish run again and cost money; finished work is kept, including what earlier nodes downloaded or wrote. The flow comes from the copy saved with the run, so there is no flow argument. The result is what start_run returns plus resumedFrom: follow "delivery" the same way. Offer this after a run fails or is cancelled, and only once the person agrees: say which node stopped, what going on would re-run and cost. It refuses while another process is still running the run (cancel it with cancel_run first).',
+  inputSchema: inputSchema11,
+  async handle(input2, context, call) {
+    const inspection = await context.resumes.inspect(input2.runId);
+    if (!inspection) {
+      return context.results.error(`No run with id "${input2.runId}". Only a saved run can be resumed.`);
+    }
+    if (!inspection.resumable) {
+      return context.results.error(inspection.reason ?? `Run ${input2.runId} cannot be resumed.`);
+    }
+    if (input2.fromNodeId !== void 0 && input2.onlyNodeId !== void 0) {
+      return context.results.error("fromNodeId and onlyNodeId cannot be combined.");
+    }
+    const preview2 = await context.resumes.preview(input2.runId, {
+      from: input2.fromNodeId,
+      only: input2.onlyNodeId,
+      freshWorkspace: input2.freshWorkspace
+    });
+    const granted = await requestPermissions(preview2.graph, context, call.ask);
+    const run2 = await context.runManager.resume(
+      input2.runId,
+      { from: input2.fromNodeId, only: input2.onlyNodeId, freshWorkspace: input2.freshWorkspace },
+      granted
+    );
+    const warnings = lintParallelLimit(preview2.graph, context.config.maxParallelNodes).map(
+      ({ message, hint }) => `${message} ${hint}`
+    );
+    return context.results.json({
+      ...run2,
+      delivery: call.pluginDelivery ? "plugin" : "wait",
+      ...warnings.length > 0 ? { warnings } : {}
+    });
+  }
+};
+
+// src/mcp/tools/start-run.ts
+var inputSchema12 = external_exports2.object({
   flow: external_exports2.record(external_exports2.string(), external_exports2.unknown()).optional(),
   flowPath: external_exports2.string().optional(),
   input: external_exports2.string().optional()
@@ -203326,7 +204214,7 @@ var inputSchema11 = external_exports2.object({
 var startRunTool = {
   name: "start_run",
   description: `Start a flow asynchronously and return its run id. Then follow "delivery" in the result: "wait" means call wait_run with the run id, which returns the moment the run finishes (do not poll get_run); "plugin" means the leafi plugin shows progress and tells you when it finishes, so end your turn. Start only after the user has seen the diagram, each node's model and the minimum tokens, and agreed. If the flow needs a permission that is turned off, the server asks the user directly. The flow is saved under its name (replacing a saved flow with the same name) and "flowFile" is its path: list_flows finds it in a later conversation, and flowPath runs it again.`,
-  inputSchema: inputSchema11,
+  inputSchema: inputSchema12,
   async handle(input2, context, call) {
     const { graph, document } = await loadFlowDocument(input2, context);
     const granted = await requestPermissions(graph, context, call.ask);
@@ -203351,7 +204239,7 @@ async function saveFlow(context, name2, document) {
 }
 
 // src/mcp/tools/validate-flow.ts
-var inputSchema12 = external_exports2.object({
+var inputSchema13 = external_exports2.object({
   flow: external_exports2.record(external_exports2.string(), external_exports2.unknown()).optional(),
   flowPath: external_exports2.string().optional()
 });
@@ -203359,7 +204247,7 @@ var DIAGRAM_REPLY = `Show "diagram" to the user every time you hand over or chan
 var validateFlowTool = {
   name: "validate_flow",
   description: "Check a flow for structural issues and design warnings without running it. The result includes the flow's diagram: put it in your reply whenever you hand over or change a flow.",
-  inputSchema: inputSchema12,
+  inputSchema: inputSchema13,
   annotations: { readOnlyHint: true },
   async handle(input2, context) {
     const graph = await loadFlowReference(input2, context);
@@ -203443,7 +204331,7 @@ function progressLine(event) {
 // src/mcp/tools/wait-run.ts
 var MAX_WAIT_SECONDS = 1800;
 var KEEPALIVE_MS = 2e4;
-var inputSchema13 = external_exports2.object({
+var inputSchema14 = external_exports2.object({
   runId: external_exports2.string().min(1),
   afterSeq: external_exports2.number().int().min(0).optional().describe(`Report events from this sequence number on: pass the previous call's "nextSeq". Default 0.`),
   until: external_exports2.enum(["done", "node", "event"]).optional().describe('"done" (default): return when the run finishes. "node": also return each time a node finishes, fails or is skipped.'),
@@ -203452,7 +204340,7 @@ var inputSchema13 = external_exports2.object({
 var waitRunTool = {
   name: "wait_run",
   description: 'Wait for a run and return the moment it finishes (or, with until: "node", the moment a node finishes). Call it right after start_run instead of polling get_run: the call is held open and answered as soon as the run changes, so waiting costs one call, not one per check. The result has "finished", the run exactly as get_run returns it, the milestones since "afterSeq", and "nextSeq". If "timedOut" is true the run is still going: call wait_run again with afterSeq set to "nextSeq".',
-  inputSchema: inputSchema13,
+  inputSchema: inputSchema14,
   annotations: { readOnlyHint: true },
   async handle(input2, context, call) {
     const until = input2.until ?? "done";
@@ -203514,6 +204402,7 @@ var TOOLS = [
   renderFlowTool,
   listProvidersTool,
   startRunTool,
+  resumeRunTool,
   listFlowsTool,
   getFlowTool,
   getRunTool,
@@ -203753,7 +204642,7 @@ Installed, this is ~/.leafi/server.mjs, and the installer links the
 leafi command to it; from a clone, it is leafi-mcp.
 
 Usage:
-  leafi <validate|schema|graph|run|runs|providers> [flags]
+  leafi <validate|schema|graph|run|resume|runs|providers> [flags]
                       Work with flows; "leafi <command> --help"
                       shows each command's flags.
   leafi --transport stdio [--env-file <path>] [--data-dir <path>] [--no-env]
@@ -203859,13 +204748,15 @@ function buildContext2(args, settingsFile) {
     error: (message) => logger2.error(message)
   });
   const runs = new RunService(config2, store2, executor, email3);
+  const resumes = new ResumeService(config2, store2, executor, email3);
   const policy = readMcpPolicy(config2);
   return {
     config: config2,
     flows: new FlowService(),
     library: new FlowLibrary(config2),
     runs,
-    runManager: new RunManager(runs, store2, policy),
+    resumes,
+    runManager: new RunManager(runs, resumes, store2, policy),
     store: store2,
     providers: new ProviderService(config2),
     policy,

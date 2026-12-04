@@ -118,8 +118,10 @@ export async function runGraph(
     triggered.has(node.id) || forwardIncoming(graph, node.id).every((edge) => resolved.has(edge.id));
 
   const resolve = (edge: GraphEdge, value: 'taken' | 'dead'): void => {
-    // A node outside the loop that already ran is not run again.
-    if (status.get(edge.target) === 'pending') {
+    // A node that already ran in this attempt is not resolved again. A node the plan
+    // holds back has not run, so its edge is still recorded: a later resume reads it
+    // to know whether that node is reachable.
+    if (progressNodes[edge.target] === 'pending') {
       resolved.set(edge.id, value);
     }
   };

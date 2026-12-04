@@ -7,7 +7,7 @@ import { describeOwner, newOwner, ownerIsLive } from '../runtime/run-owner';
 import { progressFromEvents, summaryOf, type RunProgress, type RunProgressSummary } from '../runtime/run-progress';
 import { planResume, ResumeError, type ResumePlan } from '../runtime/resume-plan';
 import type { RunExecutor } from '../runtime/run-executor';
-import type { RunStore, SavedNodeInput } from '../runtime/run-store';
+import type { RunStore } from '../runtime/run-store';
 import { preflightGraph } from './preflight';
 import type { StartedRun } from './run-service';
 
@@ -37,6 +37,12 @@ export interface ResumePreview {
   plan: ResumePlan;
 }
 
+/** What the caller already knows about the resume it is about to ask for. */
+export interface InspectOptions {
+  /** The new attempt will start with an empty folder, so a deleted workspace does not block it. */
+  freshWorkspace?: boolean;
+}
+
 /**
  * Picks up a run where it stopped. A resume is always a new run that points
  * back at the old one, so the earlier attempt keeps its own log, outputs and
@@ -50,8 +56,12 @@ export class ResumeService {
     private readonly email: EmailService,
   ) {}
 
-  /** How a run stands, without changing anything. */
-  async inspect(runId: string): Promise<RunInspection | null> {
+  /**
+   * How a run stands, without changing anything. A resume that starts with an
+   * empty folder hands nothing over, so `freshWorkspace` lifts the workspace
+   * requirement: a run whose folder was deleted is still resumable that way.
+   */
+  async inspect(runId: string, options: InspectOptions = {}): Promise<RunInspection | null> {
     const run = await this.store.readRun(runId);
     if (!run) {
       return null;
@@ -67,8 +77,9 @@ export class ResumeService {
         ? `Run ${runId} has no saved copy of its flow, so there is nothing to resume. Start a new run with the flow you have.`
         : progress === null
           ? `Run ${runId} has no record of how far it got, so there is nothing to resume.`
-          : !workspace
-            ? `The workspace of run ${runId} was deleted, so its files cannot be handed to a new attempt.`
+          : !workspace && options.freshWorkspace !== true
+            ? `The workspace of run ${runId} was deleted, so its files cannot be handed to a new attempt. ` +
+              'Pass --fresh-workspace (freshWorkspace in resume_run) to start the new attempt with an empty folder instead.'
             : undefined;
 
     return {
@@ -86,7 +97,7 @@ export class ResumeService {
    * it, or when there is nothing left to run.
    */
   async preview(runId: string, options: ResumeOptions = {}): Promise<ResumePreview> {
-    const inspection = await this.inspect(runId);
+    const inspection = await this.inspect(runId, { freshWorkspace: options.freshWorkspace });
     if (!inspection) {
       throw new ResumeError(`No run with id "${runId}". Only a saved run can be resumed.`);
     }
@@ -98,7 +109,8 @@ export class ResumeService {
     if (owner && ownerIsLive(owner) && !options.force) {
       throw new ResumeError(
         `Run ${runId} is still being worked on by ${describeOwner(owner)}. ` +
-          'Cancel it first, or pass --force to continue anyway, which may spend twice.',
+          'Stop that attempt first — cancel that run id, or Ctrl-C where it is running — ' +
+          'or pass --force to continue anyway, which may spend twice.',
       );
     }
 
@@ -108,7 +120,7 @@ export class ResumeService {
     if (plan.rerun.length === 0) {
       throw new ResumeError(
         `Run ${runId} has nothing left to run: every node finished. ` +
-          'Use --from <node> to run a node and everything after it again.',
+          'Name a node to run again — fromNodeId in the tool, --from in the CLI — and it runs with everything after it.',
         0,
       );
     }
@@ -155,8 +167,15 @@ export class ResumeService {
 
     let claimHeld = true;
     const release = async (): Promise<void> => {
-      if (claimHeld) {
-        claimHeld = false;
+      if (!claimHeld) {
+        return;
+      }
+      claimHeld = false;
+      // Only while the note is still this resume's. On the --force path the process we
+      // overrode keeps writing its own note, and deleting that would make the run look
+      // stale to a third process — the double spend the note exists to prevent.
+      const current = await this.store.readOwner(previous.id).catch(() => null);
+      if (current?.pid === claim.pid && current.kind === claim.kind && current.runId === run.id) {
         await this.store.clearOwner(previous.id).catch(() => undefined);
       }
     };
@@ -178,7 +197,6 @@ export class ResumeService {
         resume: preview.plan.seed,
         ...(preview.plan.stopAfter !== undefined ? { stopAfter: [preview.plan.stopAfter] } : {}),
         ...(stopped.length > 0 ? { restoredJobs: stopped } : {}),
-        savedInputs: await this.savedInputs(previous.id, preview.plan.rerun),
       })
       .then(() => run)
       .finally(release);
@@ -239,11 +257,6 @@ export class ResumeService {
     return events.length === 0 ? null : progressFromEvents(graph, run, events);
   }
 
-  /** The text each re-run node was given, so it sees what it saw the first time. */
-  private async savedInputs(runId: string, rerun: readonly string[]): Promise<Record<string, SavedNodeInput>> {
-    const all = await this.store.readNodeInputs(runId).catch(() => ({}));
-    return Object.fromEntries(Object.entries(all).filter(([nodeId]) => rerun.includes(nodeId)));
-  }
 }
 
 /** Jobs an interrupted attempt left running, reported stopped rather than reattached. */

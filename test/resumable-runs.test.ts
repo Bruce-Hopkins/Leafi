@@ -291,6 +291,56 @@ test('a resume keeps the earlier workspace, and --fresh-workspace starts an empt
   assert.equal(fresh.resume?.freshWorkspace, true);
 });
 
+test('resuming a run scoped with --only continues at the node after it', async () => {
+  const { runs, resumes, calls } = harness();
+  const graph = threeNodes();
+  const first = await (await runs.start(graph, 'input', { save: true, source: 'cli' })).done;
+  const scoped = await (await resumes.resume(first.id, { only: 'b', source: 'cli' })).done;
+  assert.equal(scoped.personOutput, undefined, 'the nodes after it have not run yet');
+
+  const again = await (await resumes.resume(scoped.id, { source: 'cli' })).done;
+
+  assert.equal(again.status, 'completed');
+  assert.equal(ranFor(calls, 'c'), 2, 'the node after the scoped one runs on the next resume');
+  assert.deepEqual(again.personOutput, { nodeId: 'c', output: 'c says done' });
+});
+
+test('a resumed run records what it inherited before any node starts', async () => {
+  const { config, runs, resumes } = harness();
+  const graph = threeNodes();
+  const first = await (await runs.start(graph, 'input', { save: true, source: 'cli' })).done;
+
+  let seen: { nodes: Record<string, string> } | null = null;
+  const resumed = await resumes.resume(first.id, {
+    from: 'c',
+    source: 'cli',
+    onEvent: (event) => {
+      if (event.type !== 'run_resumed') {
+        return;
+      }
+      const file = path.join(config.runsDir, event.runId, 'progress.json');
+      seen = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as { nodes: Record<string, string> }) : null;
+    },
+  });
+  await resumed.done;
+
+  assert.ok(seen, 'the to-do list exists from the first moment of the resumed run');
+  assert.equal((seen as unknown as { nodes: Record<string, string> }).nodes.a, 'done', 'the kept node is recorded as settled');
+  assert.equal((seen as unknown as { nodes: Record<string, string> }).nodes.c, 'pending', 'the node this attempt runs is pending');
+});
+
+test('a re-run node is given the new handoff, not the earlier attempt\'s text', async () => {
+  const { runs, resumes, calls } = harness((node, attempt) => ({ output: `${node.id} attempt ${attempt}` }));
+  const graph = threeNodes();
+  const first = await (await runs.start(graph, 'input', { save: true, source: 'cli' })).done;
+  await (await resumes.resume(first.id, { from: 'a', source: 'cli' })).done;
+
+  const bInputs = calls.filter((call) => call.nodeId === 'b').map((call) => call.input);
+  assert.equal(bInputs.length, 2);
+  assert.match(bInputs[1] ?? '', /a attempt 2/, 'the second attempt of b sees what a said this time');
+  assert.doesNotMatch(bInputs[1] ?? '', /a attempt 1/, 'and not what it said last time');
+});
+
 test('a chain of resumes keeps working in the first attempt\'s folder', async () => {
   const { config, runs, resumes, calls } = harness();
   const graph = threeNodes();
@@ -356,6 +406,58 @@ test('a run whose workspace was deleted is marked not resumable, with the reason
   const inspection = await resumes.inspect(first.id);
   assert.equal(inspection?.resumable, false);
   assert.match(inspection?.reason ?? '', /workspace .* was deleted/);
+});
+
+test('a run whose workspace was deleted resumes with --fresh-workspace', async () => {
+  const { config, runs, resumes } = harness();
+  const graph = threeNodes();
+  const first = await (await runs.start(graph, 'input', { save: true, source: 'cli' })).done;
+  fs.rmSync(config.workspaceFor(first.id), { recursive: true, force: true });
+
+  await assert.rejects(resumes.resume(first.id, { source: 'cli' }), /--fresh-workspace/);
+
+  const resumed = await resumes.resume(first.id, { from: 'b', freshWorkspace: true, source: 'cli' });
+  const second = await resumed.done;
+
+  assert.equal(second.status, 'completed');
+  assert.deepEqual(second.personOutput, { nodeId: 'c', output: 'c says done' });
+  assert.ok(fs.existsSync(config.workspaceFor(second.id)), 'the new attempt gets its own empty folder');
+});
+
+test('a resume clears the earlier run\'s claim while it still holds it', async () => {
+  const { store, runs, resumes } = harness();
+  const graph = threeNodes();
+  const first = await (await runs.start(graph, 'input', { save: true, source: 'cli' })).done;
+
+  await (await resumes.resume(first.id, { from: 'b', source: 'cli' })).done;
+
+  assert.equal(await store.readOwner(first.id), null, 'the claim is released when the resume ends');
+});
+
+test('a resume leaves a claim that another process has taken over', async () => {
+  const { config, store, runs, resumes } = harness();
+  const graph = threeNodes();
+  const first = await (await runs.start(graph, 'input', { save: true, source: 'cli' })).done;
+  const now = new Date().toISOString();
+
+  const resumed = await resumes.resume(first.id, {
+    from: 'b',
+    source: 'cli',
+    onEvent: (event) => {
+      if (event.type !== 'run_completed') {
+        return;
+      }
+      // Another process claimed the earlier run while this one was finishing.
+      fs.writeFileSync(
+        path.join(config.runsDir, first.id, 'owner.json'),
+        JSON.stringify({ pid: 1, hostname: 'elsewhere', startedAt: now, updatedAt: now, kind: 'resume', runId: 'other-run' }),
+      );
+    },
+  });
+  await resumed.done;
+
+  const owner = await store.readOwner(first.id);
+  assert.equal(owner?.runId, 'other-run', 'a note written by another process is not deleted');
 });
 
 test('a run left running by a dead process is stale and resumable', async () => {

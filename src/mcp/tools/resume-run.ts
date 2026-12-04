@@ -61,7 +61,6 @@ export const resumeRunTool: ToolDefinition<z.infer<typeof inputSchema>> = {
     );
     return context.results.json({
       ...run,
-      resumedFrom: run.resumedFrom,
       delivery: call.pluginDelivery ? 'plugin' : 'wait',
       ...(warnings.length > 0 ? { warnings } : {}),
     });

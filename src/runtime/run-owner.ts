@@ -38,8 +38,12 @@ export function ownerIsLive(owner: RunOwner): boolean {
   }
 }
 
-/** One line about who holds a run, for a refusal. */
+/**
+ * One line about who holds a run, for a refusal. A resume names the new run it
+ * is working on, so the reader has an id they can cancel.
+ */
 export function describeOwner(owner: RunOwner): string {
   const who = owner.kind === 'resume' ? 'a resume' : 'a run';
-  return `${who} started by process ${owner.pid} on ${owner.hostname} at ${owner.startedAt}`;
+  const working = owner.kind === 'resume' && owner.runId ? `, continuing it as run ${owner.runId}` : '';
+  return `${who} started by process ${owner.pid} on ${owner.hostname} at ${owner.startedAt}${working}`;
 }
