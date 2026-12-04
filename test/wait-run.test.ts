@@ -8,6 +8,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { z } from 'zod';
 import { FlowLibrary } from '../src/app/flow-library';
 import { FlowService } from '../src/app/flow-service';
+import type { ResumeService } from '../src/app/resume-service';
 import type { RunService, StartedRun, StartRunOptions } from '../src/app/run-service';
 import { RuntimeConfig } from '../src/config/runtime-config';
 import type { Graph, Run, RunEvent, RunEventType } from '../src/domain/types';
@@ -90,10 +91,12 @@ const POLICY = {
   maxResultBytes: 1 << 20,
 } as McpPolicy;
 const GRAPH = { id: 'g', name: 'g', nodes: [], edges: [] } as unknown as Graph;
+/** Nothing here resumes a run; the manager only needs one to hold. */
+const NO_RESUMES = {} as ResumeService;
 
 function setup() {
   const fake = new FakeRuns();
-  const manager = new RunManager(fake.service(), fake.store(), POLICY);
+  const manager = new RunManager(fake.service(), NO_RESUMES, fake.store(), POLICY);
   return { fake, manager };
 }
 
@@ -222,12 +225,13 @@ test('an unknown run is null, and a run left running by a dead process returns a
 async function serve(fake: FakeRuns, client: Client) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'leafi-wait-'));
   const config = new RuntimeConfig({ dataDir });
-  const manager = new RunManager(fake.service(), fake.store(), POLICY);
+  const manager = new RunManager(fake.service(), NO_RESUMES, fake.store(), POLICY);
   const context = {
     config,
     flows: new FlowService(),
     library: new FlowLibrary(config),
     runs: fake.service(),
+    resumes: NO_RESUMES,
     runManager: manager,
     store: fake.store(),
     policy: POLICY,

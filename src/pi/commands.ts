@@ -5,6 +5,7 @@ import { textOf } from './wait-run';
 
 const SUBCOMMANDS = [
   { value: 'runs', label: 'runs', description: 'List recent runs' },
+  { value: 'resume', label: 'resume <id> [--from <node>]', description: 'Continue a run where it stopped' },
   { value: 'cancel', label: 'cancel <id>', description: 'Cancel a run that is still going' },
   { value: 'status', label: 'status', description: 'Is the server running, and which providers are set' },
   { value: 'settings', label: 'settings', description: 'Show the permissions flows have' },
@@ -26,7 +27,7 @@ interface RunSummary {
 
 export function registerCommands(pi: ExtensionAPI, deps: CommandDeps): void {
   pi.registerCommand('leafi', {
-    description: 'leafi flows: runs | cancel <id> | status | settings',
+    description: 'leafi flows: runs | resume <id> [--from <node>] | cancel <id> | status | settings',
     getArgumentCompletions: (prefix) => {
       const matches = SUBCOMMANDS.filter((entry) => entry.value.startsWith(prefix.trim()));
       return matches.length > 0 ? matches : null;
@@ -46,6 +47,8 @@ async function run(subcommand: string, rest: string[], ctx: ExtensionCommandCont
   switch (subcommand) {
     case 'runs':
       return runs(ctx, deps, rest[0]);
+    case 'resume':
+      return resume(ctx, deps, rest);
     case 'cancel':
       return cancel(ctx, deps, rest[0]);
     case 'status':
@@ -53,13 +56,35 @@ async function run(subcommand: string, rest: string[], ctx: ExtensionCommandCont
     case 'settings':
       return settings(deps);
     default:
-      return `Unknown subcommand "${subcommand}". Use: runs | cancel <id> | status | settings`;
+      return `Unknown subcommand "${subcommand}". Use: runs | resume <id> [--from <node>] | cancel <id> | status | settings`;
   }
+}
+
+/**
+ * Continues a saved run from a command. A resumed run delivers exactly as a
+ * started one does, so it is drawn here and the model is told when it ends.
+ */
+async function resume(ctx: ExtensionCommandContext, deps: CommandDeps, rest: string[]): Promise<string> {
+  const [runId, ...flags] = rest;
+  if (!runId || runId.startsWith('-')) {
+    return 'Usage: /leafi resume <run id> [--from <node>]';
+  }
+  const fromIndex = flags.indexOf('--from');
+  const fromNodeId = fromIndex === -1 ? undefined : flags[fromIndex + 1];
+  if (fromIndex !== -1 && !fromNodeId) {
+    return 'Usage: /leafi resume <run id> [--from <node>]';
+  }
+
+  const result = await deps.bridge.callTool('resume_run', { runId, ...(fromNodeId ? { fromNodeId } : {}) }, { context: ctx });
+  const run = parseAnswer<{ id: string; resumedFrom?: string; status?: string }>(unwrap(result), 'the resumed run');
+  return run.resumedFrom
+    ? `Continuing ${run.resumedFrom} as run ${run.id}. Progress and the result appear here; the model is told when it ends.`
+    : `Resumed as run ${run.id}.`;
 }
 
 async function runs(ctx: ExtensionCommandContext, deps: CommandDeps, limit: string | undefined): Promise<string> {
   const amount = Math.min(100, Math.max(1, Number.parseInt(limit ?? '10', 10) || 10));
-  const list = JSON.parse(unwrap(await deps.bridge.callTool('list_runs', { limit: amount }, { context: ctx }))) as RunSummary[];
+  const list = parseAnswer<RunSummary[]>(unwrap(await deps.bridge.callTool('list_runs', { limit: amount }, { context: ctx })), 'the run list');
   if (list.length === 0) {
     return 'No runs yet.';
   }
@@ -72,7 +97,7 @@ async function cancel(ctx: ExtensionCommandContext, deps: CommandDeps, runId: st
   if (!runId) {
     return 'Usage: /leafi cancel <run id>';
   }
-  const answer = JSON.parse(unwrap(await deps.bridge.callTool('cancel_run', { runId }, { context: ctx }))) as { cancelled: boolean };
+  const answer = parseAnswer<{ cancelled: boolean }>(unwrap(await deps.bridge.callTool('cancel_run', { runId }, { context: ctx })), 'the cancel answer');
   return answer.cancelled ? `Cancelled ${runId}.` : `${runId} is not running in this session, so there was nothing to cancel.`;
 }
 
@@ -81,7 +106,7 @@ async function status(ctx: ExtensionCommandContext, deps: CommandDeps): Promise<
   if (!deps.bridge.running) {
     return `Server: not started (it starts on the first leafi tool call)\nData directory: ${dataDir}`;
   }
-  const providers = JSON.parse(unwrap(await deps.bridge.callTool('list_providers', {}, { context: ctx }))) as unknown;
+  const providers = parseAnswer<unknown>(unwrap(await deps.bridge.callTool('list_providers', {}, { context: ctx })), 'the provider list');
   const names = Array.isArray(providers)
     ? providers.map((entry) => (typeof entry === 'object' && entry !== null && 'id' in entry ? String((entry as { id: unknown }).id) : String(entry)))
     : Object.keys(providers as object);
@@ -93,7 +118,10 @@ function settings(deps: CommandDeps): string {
   if (!result.ok) {
     return `Could not read the settings: ${result.stderr.trim() || 'the server exited with an error'}`;
   }
-  const parsed = JSON.parse(result.stdout) as { files: { envFile: string; permissions: Record<string, boolean> }[] };
+  const parsed = parseAnswer<{ files: { envFile: string; permissions: Record<string, boolean> }[] }>(
+    result.stdout,
+    'the settings',
+  );
   const lines: string[] = [];
   for (const file of parsed.files) {
     lines.push(`Permissions in ${file.envFile}:`);
@@ -103,6 +131,15 @@ function settings(deps: CommandDeps): string {
   }
   lines.push('', 'Change them in a terminal, then run /new in Pi so the server restarts:', `  node "${deps.serverPath}" settings --allow bash,mcp`);
   return lines.join('\n');
+}
+
+/** A server answer, or a message naming which one could not be read. */
+function parseAnswer<T>(text: string, what: string): T {
+  try {
+    return JSON.parse(text) as T;
+  } catch (error) {
+    throw new Error(`Could not read ${what} from the leafi server: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
 function unwrap(result: CallToolResult): string {

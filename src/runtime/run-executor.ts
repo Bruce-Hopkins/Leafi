@@ -5,10 +5,10 @@ import { RuntimeConfig } from '../config/runtime-config';
 import { PRICES_AS_OF } from '../domain/model-prices';
 import { branchNames, handoffs } from '../domain/graph-utils';
 import { usesEmail } from '../domain/permissions';
-import type { AgentNode, Graph, NodeUsage, Run } from '../domain/types';
+import type { AgentNode, Graph, NodeUsage, Run, RunJob } from '../domain/types';
 import { EmailService } from '../email/email-service';
 import { runAgentLoop } from '../graph/agent-loop';
-import { runGraph, type GraphRuntime, type NodeResult } from '../graph/graph-compiler';
+import { runGraph, type GraphRuntime, type NodeResult, type ResumeSeed } from '../graph/graph-compiler';
 import { findNodeFailure, NodeFailureError, describeError } from '../graph/node-failure';
 import { buildNodeInput, buildSystemPrompt } from '../graph/prompt';
 import { takenIncoming } from '../graph/routing';
@@ -22,6 +22,8 @@ import { createNodeToolkit, createToolOutput } from '../tools/node-toolkit';
 import type { ToolOutput } from '../tools/tool-output';
 import { Workspace } from '../tools/workspace';
 import { RunEventSink, type RunEventListener } from './run-events';
+import { newOwner } from './run-owner';
+import { newProgress, toProgress, type ProgressSnapshot, type RunProgress } from './run-progress';
 import { RunStore } from './run-store';
 
 const MESSAGE_LOG_LIMIT = 8000;
@@ -54,6 +56,17 @@ export interface ExecuteRunOptions {
    * CLI flag, so a run still cannot mount a directory.
    */
   seedFiles?: string[];
+  /**
+   * Use the workspace of this earlier run instead of an empty one. A resume
+   * keeps what earlier nodes downloaded and wrote; `--fresh-workspace` omits it.
+   */
+  reuseWorkspaceFrom?: string;
+  /** Where the scheduler starts: a resumed run's settled work. */
+  resume?: ResumeSeed;
+  /** End the run once one of these nodes settles (a resume scoped to one node). */
+  stopAfter?: readonly string[];
+  /** Jobs an earlier attempt left running, reported stopped rather than reattached. */
+  restoredJobs?: RunJob[];
 }
 
 const SILENT_LOGGER: RunLogger = {
@@ -138,7 +151,31 @@ export class RunExecutor {
     };
 
     try {
-      const workspace = await Workspace.open(await this.store.createRunWorkspace(run.id));
+      if (options.save) {
+        // The to-do list exists from the first moment, carrying what a resume inherited.
+        await this.store.writeProgress(options.resume ? seededProgress(run.id, options.resume) : newProgress(run.id, graph, input));
+        await this.store.writeFlow(run.id, graph);
+        await this.store.writeOwner(run.id, newOwner('run', run.id));
+      }
+
+      // The first line of a resumed run's log says what it continues and from where.
+      if (run.resumedFrom) {
+        const scope = run.resume ?? {};
+        await sink.record('run_resumed', {
+          nodeId: scope.fromNodeId ?? scope.onlyNodeId,
+          payload: {
+            resumedFrom: run.resumedFrom,
+            ...(scope.fromNodeId ? { fromNodeId: scope.fromNodeId } : {}),
+            ...(scope.onlyNodeId ? { onlyNodeId: scope.onlyNodeId } : {}),
+            ...(scope.freshWorkspace ? { freshWorkspace: true } : {}),
+          },
+        });
+      }
+
+      const workspaceRoot = options.reuseWorkspaceFrom
+        ? this.config.workspaceFor(options.reuseWorkspaceFrom)
+        : await this.store.createRunWorkspace(run.id);
+      const workspace = await Workspace.open(workspaceRoot);
       for (const file of options.seedFiles ?? []) {
         await fsp.copyFile(file, path.join(workspace.root, path.basename(file)));
       }
@@ -157,6 +194,10 @@ export class RunExecutor {
           void sink.record(type, { nodeId: job.nodeId, payload: { ...job } }).catch(() => undefined);
         },
       });
+      if (options.restoredJobs && options.restoredJobs.length > 0) {
+        jobs.restore(options.restoredJobs);
+        run.jobs = jobs.records();
+      }
       // A cancelled or timed-out run takes its jobs with it at once, not after the drain.
       controller.signal.addEventListener('abort', () => void stopJobs('the run was stopped'), { once: true });
 
@@ -171,8 +212,10 @@ export class RunExecutor {
         active: new Set(),
         persist,
         jobs,
+        save: options.save,
       } satisfies NodeRunContext;
       const context = runtimeContext;
+      const owner = newOwner('run', run.id);
 
       const runtime: GraphRuntime = {
         runNode: (node, state, signal) => this.runNode(context, node, state, signal),
@@ -185,11 +228,20 @@ export class RunExecutor {
         onNodeSkipped: async (node) => {
           await sink.record('node_skipped', { nodeId: node.id, payload: { label: node.label } });
         },
+        onProgress: async (snapshot: ProgressSnapshot) => {
+          if (!options.save) {
+            return;
+          }
+          await this.store.writeProgress(toProgress(run.id, snapshot));
+          await this.store.writeOwner(run.id, { ...owner, updatedAt: new Date().toISOString() });
+        },
       };
 
       const finalState = await runGraph(graph, runtime, controller.signal, {
         input,
         maxConcurrency: this.config.maxParallelNodes,
+        ...(options.resume ? { resume: options.resume } : {}),
+        ...(options.stopAfter ? { stopAfter: options.stopAfter } : {}),
       });
 
       await settleWithin(context.inFlight, DRAIN_TIMEOUT_MS);
@@ -198,7 +250,8 @@ export class RunExecutor {
       if (stopped.length > 0) {
         this.logger.info(`Stopped ${stopped.length} background job(s) still running at the end: ${stopped.map((job) => job.id).join(', ')}.`);
       }
-      run.outputs = finalState.outputs;
+      // A node that finished while the run was stopping keeps its own output.
+      run.outputs = { ...run.outputs, ...finalState.outputs };
       run.status = 'completed';
       run.finishedAt = new Date().toISOString();
       await sink.record('run_completed', {
@@ -219,7 +272,10 @@ export class RunExecutor {
       this.active.delete(run.id);
       await stopJobs('the run ended');
       run.finishedAt ??= new Date().toISOString();
-      const personOutput = personOutputOf(graph, run.outputs);
+      if (options.save) {
+        await this.store.clearOwner(run.id).catch(() => undefined);
+      }
+      const personOutput = personOutputOf(graph, run.outputs, run.stoppedAfterNodeId);
       if (personOutput) {
         run.personOutput = personOutput;
       }
@@ -303,7 +359,7 @@ export class RunExecutor {
           workspaceRoot: workspace.root,
           platform: `${os.platform()} ${os.release()} (${os.arch()})`,
         }),
-        inputMessage: buildNodeInput(graph, node, state) + (await handedJobsSection(node, nodeJobs)),
+        inputMessage: await this.nodeInputText(context, node, state, nodeJobs),
         branches,
         maxIterations: node.maxIterations ?? this.config.maxNodeIterations,
         signal,
@@ -385,6 +441,29 @@ export class RunExecutor {
       await email?.dispose();
       await mcp?.dispose();
     }
+  }
+
+  /**
+   * The exact text a node is given, saved as it starts as the record of what it
+   * saw. A resumed node rebuilds it from the saved state instead of replaying the
+   * saved text: the state is what makes the two match, and where it legitimately
+   * differs — a predecessor that answered differently this time, or a job that has
+   * since stopped — the rebuilt text is the true one.
+   */
+  private async nodeInputText(
+    context: NodeRunContext,
+    node: AgentNode,
+    state: RunState,
+    jobs: NodeJobs,
+  ): Promise<string> {
+    const pass = state.passes?.[node.id] ?? 1;
+    const text = buildNodeInput(context.graph, node, state) + (await handedJobsSection(node, jobs));
+    if (context.save) {
+      await this.store.writeNodeInput(context.run.id, node.id, pass, text).catch((error: unknown) => {
+        this.logger.error(`Could not save the input for "${node.label}": ${describeError(error)}`);
+      });
+    }
+    return text;
   }
 
   /**
@@ -575,6 +654,16 @@ async function handedJobsSection(node: AgentNode, jobs: NodeJobs): Promise<strin
   return lines.join('\n');
 }
 
+/** The to-do list a resumed run starts with: what the earlier attempt left settled. */
+function seededProgress(runId: string, seed: ResumeSeed): RunProgress {
+  return toProgress(runId, {
+    state: seed.state,
+    nodes: seed.nodes,
+    edges: seed.edges,
+    ...(seed.lastNodeId !== undefined ? { lastNodeId: seed.lastNodeId } : {}),
+  });
+}
+
 /** What a node that ran again has spent in all: this pass added to the earlier ones. */
 function addUsage(earlier: NodeUsage, pass: NodeUsage): NodeUsage {
   const sum = (a?: number, b?: number): number | undefined => (a === undefined && b === undefined ? undefined : (a ?? 0) + (b ?? 0));
@@ -604,10 +693,19 @@ function addUsage(earlier: NodeUsage, pass: NodeUsage): NodeUsage {
 function personOutputOf(
   graph: Graph,
   outputs: Record<string, string>,
+  stoppedAfterNodeId?: string,
 ): Run['personOutput'] {
   for (const node of graph.nodes) {
+    if (node.audience !== 'person') {
+      continue;
+    }
+    // A resume scoped to one node leaves the nodes after it undone, so an output
+    // from the earlier attempt there no longer stands as this run's result.
+    if (stoppedAfterNodeId !== undefined && node.id !== stoppedAfterNodeId) {
+      continue;
+    }
     const output = outputs[node.id];
-    if (node.audience === 'person' && output !== undefined) {
+    if (output !== undefined) {
       return { nodeId: node.id, output };
     }
   }
@@ -629,6 +727,8 @@ interface NodeRunContext {
   persist(): Promise<void>;
   /** The run's background jobs. */
   jobs: JobRegistry;
+  /** Whether run artifacts are written: a run with no record saves no node input. */
+  save: boolean;
 }
 
 function failureReason(context: NodeRunContext, nodeSignal: AbortSignal): string {
