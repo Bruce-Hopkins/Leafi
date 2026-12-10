@@ -30,10 +30,13 @@ class FakeRuns {
   private listeners = new Map<string, (event: RunEvent) => void>();
   private finish = new Map<string, () => void>();
   private count = 0;
+  /** The options of the last run started, as start_run passed them. */
+  lastOptions?: StartRunOptions;
 
   service(): RunService {
     return {
       start: async (_graph: Graph, input: string, options: StartRunOptions): Promise<StartedRun> => {
+        this.lastOptions = options;
         this.count += 1;
         const id = `run-${this.count}`;
         const run = { id, graphId: 'g', graphName: 'g', input, status: 'running', outputs: {}, startedAt: new Date().toISOString() } as Run;
@@ -257,6 +260,24 @@ function json(result: Awaited<ReturnType<Client['callTool']>>): Record<string, u
   const content = result.content as { text?: string }[];
   return JSON.parse(content.map((part) => part.text ?? '').join(''));
 }
+
+test("start_run passes the agent's own limits for the run, and leaves them out when it sets none", async () => {
+  const fake = new FakeRuns();
+  const client = new Client({ name: 'plain', version: '1' });
+  const session = await serve(fake, client);
+  try {
+    await client.callTool({ name: 'start_run', arguments: { flow: FLOW, maxTokens: 50_000_000, maxCostUsd: 2.5 } });
+    assert.deepEqual(fake.lastOptions?.limits, { maxTokens: 50_000_000, maxCostUsd: 2.5 });
+
+    await client.callTool({ name: 'start_run', arguments: { flow: FLOW } });
+    assert.deepEqual(fake.lastOptions?.limits, {});
+
+    const rejected = await client.callTool({ name: 'start_run', arguments: { flow: FLOW, maxTokens: 1.5 } });
+    assert.equal(rejected.isError, true);
+  } finally {
+    await session.close();
+  }
+});
 
 test('a plain MCP client is told to wait, and wait_run streams progress for its call', async () => {
   const fake = new FakeRuns();

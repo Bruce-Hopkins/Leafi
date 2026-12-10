@@ -179,6 +179,7 @@ with `"lintIgnore": ["<code>"]`.
 | `rigid-deliverable` | a template or a line check on a node a person reads (`audience: "person"`) |
 | `concurrent-write` | two nodes that may run at once writing the same workspace path |
 | `parallel-limit-one` | `MAX_PARALLEL_NODES` at 1 while two nodes can be ready at once, which loses outputs |
+| `low-run-limit` | a flow's `limits.maxTokens` under 10× its own minimum, which stops runs that were going fine |
 
 ### Edge limits (recursion)
 
@@ -316,6 +317,21 @@ Spending:
   the run lists it in `stoppedEarlyNodes`, and its successors are told the
   handoff is partial. A node whose work genuinely needs more calls than the
   rest can set `"maxIterations"`; `MAX_RUN_STEPS` still limits the run.
+- Every run has a token limit and a dollar limit, across every node; it stops
+  at the first model call that takes it past either, and fails with the limit
+  and how to raise it in `error`. The defaults are the `MAX_RUN_TOKENS`
+  (20,000,000) and `MAX_RUN_COST_USD` ($20) settings. You may set your own:
+  `"limits": { "maxTokens": …, "maxCostUsd": … }` at the top of the flow, for
+  every run of it, or `--max-tokens` / `--max-cost` (`maxTokens` /
+  `maxCostUsd` on `start_run`) for one run, which wins over the flow. Raise them
+  for a run you expect to be large; lower them to cap an experiment. Set a
+  token limit generously: a run uses many times its `minimum`, because every
+  iteration re-sends the context, and an author's guess is routinely several
+  times too low. `low-run-limit` warns below 10× the minimum. To cap spending,
+  prefer `maxCostUsd`, which is what the person pays. The run's `limits` shows
+  what it ran under and where each came from (`run`, `flow` or `settings`).
+  State any limit you set alongside the node → model mapping before running.
+  Calls of a model with no known price are not counted toward the dollar limit.
 - Never spend model calls waiting. A shell command runs for up to
   `BASH_TIMEOUT_MS` (2 minutes) and may ask for up to 10 with
   `timeoutSeconds`. Anything longer — a crawl, a build — is a background job:

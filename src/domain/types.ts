@@ -111,11 +111,34 @@ export interface GraphViewport {
   zoom: number;
 }
 
+/**
+ * A run's spending limits, in place of the MAX_RUN_TOKENS and MAX_RUN_COST_USD
+ * settings. Either may be left out to keep the setting.
+ */
+export interface RunLimits {
+  /** Input and output tokens across every node's model calls. */
+  maxTokens?: number;
+  /** Dollars across every priced model call. */
+  maxCostUsd?: number;
+}
+
+/** Where one applied limit came from: the run's own options, the flow, or the settings. */
+export type LimitSource = 'run' | 'flow' | 'settings';
+
+/** The limits a run actually ran under, and where each came from. */
+export interface AppliedRunLimits {
+  maxTokens: number;
+  maxCostUsd: number;
+  source: { maxTokens: LimitSource; maxCostUsd: LimitSource };
+}
+
 export interface Graph {
   id: string;
   name: string;
   nodes: AgentNode[];
   edges: GraphEdge[];
+  /** Spending limits for every run of this flow; a run's own options still take precedence. */
+  limits?: RunLimits;
   viewport?: GraphViewport;
   createdAt: string;
   updatedAt: string;
@@ -198,6 +221,8 @@ export interface Run {
   stoppedEarlyNodes?: string[];
   /** Every background job the run started, as each one ended (or stood when the run ended). */
   jobs?: RunJob[];
+  /** The token and dollar limits the run ran under; absent on runs recorded before they existed. */
+  limits?: AppliedRunLimits;
 }
 
 export type JobStatus = 'running' | 'exited' | 'stopped' | 'timed out';

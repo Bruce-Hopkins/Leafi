@@ -5,7 +5,8 @@ import { RuntimeConfig } from '../config/runtime-config';
 import { PRICES_AS_OF } from '../domain/model-prices';
 import { branchNames, handoffs } from '../domain/graph-utils';
 import { usesEmail } from '../domain/permissions';
-import type { AgentNode, Graph, NodeUsage, Run } from '../domain/types';
+import { raiseHint, resolveRunLimits } from '../domain/run-limits';
+import type { AgentNode, AppliedRunLimits, Graph, NodeUsage, Run, RunLimits } from '../domain/types';
 import { EmailService } from '../email/email-service';
 import { runAgentLoop } from '../graph/agent-loop';
 import { runGraph, type GraphRuntime, type NodeResult } from '../graph/graph-compiler';
@@ -14,7 +15,7 @@ import { buildNodeInput, buildSystemPrompt } from '../graph/prompt';
 import { takenIncoming } from '../graph/routing';
 import type { RunState } from '../graph/run-state';
 import { ModelFactory } from '../providers/model-factory';
-import { UsageMeter } from '../providers/usage-meter';
+import { UsageMeter, type CallRecord } from '../providers/usage-meter';
 import { createEmailToolkit, type EmailToolkit } from '../tools/email/email-toolkit';
 import { createMcpToolkit, type McpToolkit } from '../tools/mcp/mcp-toolkit';
 import { duration, JobRegistry, NodeJobs, type JobRecord } from '../tools/jobs';
@@ -34,6 +35,14 @@ const DRAIN_TIMEOUT_MS = 10_000;
 
 interface RunBudget {
   steps: number;
+  /** Input and output tokens of every model call so far, across all nodes. */
+  tokens: number;
+  /** Dollars of every priced model call so far. */
+  usd: number;
+  /** A call could not be priced, so `usd` understates the spend; logged once. */
+  unpricedNoted: boolean;
+  /** The token and dollar limits this run stops at. */
+  limits: AppliedRunLimits;
   timedOut: boolean;
 }
 
@@ -54,6 +63,8 @@ export interface ExecuteRunOptions {
    * CLI flag, so a run still cannot mount a directory.
    */
   seedFiles?: string[];
+  /** This run's own limits, ahead of the flow's `limits` and the settings. */
+  limits?: RunLimits;
 }
 
 const SILENT_LOGGER: RunLogger = {
@@ -87,7 +98,9 @@ export class RunExecutor {
 
   async execute(graph: Graph, run: Run, input: string, options: ExecuteRunOptions): Promise<void> {
     const controller = new AbortController();
-    const budget: RunBudget = { steps: 0, timedOut: false };
+    const limits = resolveRunLimits(this.config, graph, options.limits);
+    run.limits = limits;
+    const budget: RunBudget = { steps: 0, tokens: 0, usd: 0, unpricedNoted: false, limits, timedOut: false };
     let timer: NodeJS.Timeout | undefined;
     this.active.set(run.id, controller);
 
@@ -335,6 +348,7 @@ export class RunExecutor {
           await context.sink.record('output_rejected', { nodeId: node.id, payload: { ...rejection } });
         },
         countStep: () => this.chargeStep(budget, node.id),
+        chargeCall: (call) => this.chargeSpend(budget, node, call),
         runCallsLeft: () => Math.max(0, this.config.maxRunSteps - budget.steps),
         onMessage: async (text) => {
           await context.sink.record('agent_message', {
@@ -436,6 +450,42 @@ export class RunExecutor {
     budget.steps += 1;
     if (budget.steps > this.config.maxRunSteps) {
       throw new NodeFailureError(`The run hit its limit of ${this.config.maxRunSteps} steps.`, nodeId);
+    }
+  }
+
+  /**
+   * Adds one model call to the run's spend and stops the run once it is past
+   * its token or dollar limit (the run's, the flow's, or the settings'). The call has already happened, so a run
+   * can end a single call past a limit, never more: failing the node aborts its
+   * siblings before their next call.
+   */
+  private chargeSpend(budget: RunBudget, node: AgentNode, call: CallRecord | undefined): void {
+    if (call) {
+      budget.tokens += call.input + call.output;
+    }
+    if (call?.usd !== undefined) {
+      budget.usd += call.usd;
+    } else if (!budget.unpricedNoted) {
+      budget.unpricedNoted = true;
+      this.logger.info(
+        `A call by "${node.label}" (${node.model}) could not be ${call ? 'priced' : 'measured'}, so the run's ${
+          call ? 'cost limit cannot count it' : 'token and cost limits cannot count it'
+        }.`,
+      );
+    }
+
+    const { maxTokens, maxCostUsd, source } = budget.limits;
+    if (budget.tokens > maxTokens) {
+      throw new NodeFailureError(
+        `The run hit its limit of ${maxTokens.toLocaleString('en-US')} tokens: it had used ${budget.tokens.toLocaleString('en-US')}. ${raiseHint('maxTokens', source.maxTokens)}`,
+        node.id,
+      );
+    }
+    if (budget.usd > maxCostUsd) {
+      throw new NodeFailureError(
+        `The run hit its cost limit of ${dollars(maxCostUsd)}: it had spent ${dollars(budget.usd)}. ${raiseHint('maxCostUsd', source.maxCostUsd)}`,
+        node.id,
+      );
     }
   }
 
@@ -573,6 +623,10 @@ async function handedJobsSection(node: AgentNode, jobs: NodeJobs): Promise<strin
     }
   }
   return lines.join('\n');
+}
+
+function dollars(usd: number): string {
+  return `$${usd.toFixed(usd < 1 ? 4 : 2)}`;
 }
 
 /** What a node that ran again has spent in all: this pass added to the earlier ones. */

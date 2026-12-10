@@ -33,6 +33,8 @@ const FLAGS: Record<string, FlagSpec> = {
   'no-save': { takesValue: false, description: 'Do not persist run metadata or events.' },
   diagram: { takesValue: false, description: 'Print the flow diagram before running.' },
   'no-diagram': { takesValue: false, description: 'Do not print the flow diagram before running.' },
+  'max-tokens': { takesValue: true, description: "run: this run's token limit, ahead of the flow's and the settings'." },
+  'max-cost': { takesValue: true, description: "run: this run's dollar limit, ahead of the flow's and the settings'." },
   help: { takesValue: false, description: 'Show help for a command.' },
   version: { takesValue: false, description: 'Print the version and exit.' },
   provider: { takesValue: true, description: 'init: openai | anthropic | google | openrouter.' },
@@ -298,6 +300,10 @@ Flags:
   --diagram               Print the flow diagram before running.
   --no-diagram            Do not print the diagram.
   --save / --no-save      Persist run artifacts (default: save).
+  --max-tokens <n>        Stop the run past n tokens, across every node. Default:
+                          the flow's limits.maxTokens, else MAX_RUN_TOKENS (20000000).
+  --max-cost <usd>        Stop the run past this many dollars. Default: the
+                          flow's limits.maxCostUsd, else MAX_RUN_COST_USD (20).
   --help                  Show this help.
 
 ${EXIT_CODES}\n\n${OUTPUT_CONTRACT}\n\n${RUNTIME}\n\n${providerCatalogText()}\n`;

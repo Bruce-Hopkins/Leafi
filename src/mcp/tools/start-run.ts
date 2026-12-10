@@ -9,6 +9,21 @@ const inputSchema = z.object({
   flow: z.record(z.string(), z.unknown()).optional(),
   flowPath: z.string().optional(),
   input: z.string().optional(),
+  maxTokens: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      "This run's token limit, across every node, in place of the flow's limits.maxTokens and the MAX_RUN_TOKENS setting (20,000,000). Set it generously: every model call re-sends the conversation so far, so a run uses many times its minimum.",
+    ),
+  maxCostUsd: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "This run's dollar limit, in place of the flow's limits.maxCostUsd and the MAX_RUN_COST_USD setting ($20).",
+    ),
 });
 
 export const startRunTool: ToolDefinition<z.infer<typeof inputSchema>> = {
@@ -25,7 +40,11 @@ export const startRunTool: ToolDefinition<z.infer<typeof inputSchema>> = {
     const { graph, document } = await loadFlowDocument(input, context);
     const granted = await requestPermissions(graph, context, call.ask);
     const flowFile = await saveFlow(context, graph.name, document);
-    const run = await context.runManager.start(graph, input.input ?? '', granted);
+    const limits = {
+      ...(input.maxTokens !== undefined ? { maxTokens: input.maxTokens } : {}),
+      ...(input.maxCostUsd !== undefined ? { maxCostUsd: input.maxCostUsd } : {}),
+    };
+    const run = await context.runManager.start(graph, input.input ?? '', granted, limits);
     const warnings = lintParallelLimit(graph, context.config.maxParallelNodes).map(({ message, hint }) => `${message} ${hint}`);
     return context.results.json({
       ...run,

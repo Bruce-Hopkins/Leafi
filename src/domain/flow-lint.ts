@@ -8,7 +8,8 @@ export type LintCode =
   | 'downstream-reads-input'
   | 'rigid-deliverable'
   | 'concurrent-write'
-  | 'parallel-limit-one';
+  | 'parallel-limit-one'
+  | 'low-run-limit';
 
 /**
  * A design warning, not a malformed document. Warnings never affect
@@ -93,6 +94,39 @@ export function lintParallelLimit(graph: Graph, maxParallelNodes: number): LintW
       hint: 'Set MAX_PARALLEL_NODES to 2 or more in the settings file, then restart the server or run the command again.',
     },
   ];
+}
+
+/**
+ * How many times its one-pass minimum a flow's token limit should allow. Every
+ * iteration re-sends the conversation so far, so a run routinely uses several
+ * times its minimum; a limit near it stops runs that were going fine.
+ */
+export const LOW_LIMIT_FACTOR = 10;
+
+/** A flow whose own `limits.maxTokens` is too close to the tokens it is certain to use. */
+export function lintRunLimits(graph: Graph, minimumTokens: number): LintWarning[] {
+  const limit = graph.limits?.maxTokens;
+  if (limit === undefined || limit >= minimumTokens * LOW_LIMIT_FACTOR) {
+    return [];
+  }
+  const suggested = roundUp(minimumTokens * LOW_LIMIT_FACTOR * 2);
+  return [
+    {
+      severity: 'warning',
+      code: 'low-run-limit',
+      message:
+        `limits.maxTokens is ${limit.toLocaleString('en-US')}, ${limit < minimumTokens ? 'below' : 'under ' + LOW_LIMIT_FACTOR + 'x'} the ` +
+        `${minimumTokens.toLocaleString('en-US')} tokens this flow uses on one pass at least. Every model call re-sends the conversation ` +
+        'so far, so a real run uses several times its minimum, and this limit is likely to stop one that was going fine.',
+      hint: `Raise limits.maxTokens to ${suggested.toLocaleString('en-US')} or more, or remove it to use the MAX_RUN_TOKENS setting. Limit spending with limits.maxCostUsd instead if dollars are the concern.`,
+    },
+  ];
+}
+
+/** Rounded up to two significant figures, so a suggestion reads as a choice, not a calculation. */
+function roundUp(value: number): number {
+  const scale = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, value))) - 1);
+  return Math.ceil(value / scale) * scale;
 }
 
 function ignored(node: AgentNode, code: LintCode): boolean {

@@ -201,6 +201,132 @@ test('a direct-provider run is priced at list price and dated', async () => {
   assert.match(run.pricesAsOf ?? '', /^\d{4}-\d{2}-\d{2}$/);
 });
 
+/** Runs `body` with the given settings in the environment, then restores them. */
+async function withSettings(settings: Record<string, string>, body: () => Promise<void>): Promise<void> {
+  const previous = new Map(Object.keys(settings).map((name) => [name, process.env[name]]));
+  Object.assign(process.env, settings);
+  try {
+    await body();
+  } finally {
+    for (const [name, value] of previous) {
+      if (value === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = value;
+      }
+    }
+  }
+}
+
+test('a run past MAX_RUN_TOKENS stops at the call that crossed it, and keeps what it spent', async () => {
+  await withSettings({ MAX_RUN_TOKENS: '20' }, async () => {
+    const dir = makeTempDir('leafi-exec-');
+    const config = new RuntimeConfig({ dataDir: dir });
+    const store = new RunStore(config);
+    // 15 tokens a call: the first is under the limit, the second takes the run to 30.
+    const thinking = { content: 'thinking', usage_metadata: { input_tokens: 10, output_tokens: 5, total_tokens: 15 } };
+    const graph = new FlowService().loadPayload({
+      name: 'test',
+      nodes: [
+        { id: 'a', label: 'A', provider: 'openai', model: 'gpt-4o-mini', prompt: 'answer' },
+        { id: 'b', label: 'B', provider: 'openai', model: 'gpt-4o-mini', prompt: 'answer' },
+      ],
+      edges: [{ id: 'e', source: 'a', target: 'b' }],
+    });
+    const run = store.createRun(graph, 'input', 'cli');
+    await new RunExecutor(config, store, fakeModels(thinking, thinking), new EmailService(config)).execute(
+      graph,
+      run,
+      'input',
+      { save: false },
+    );
+
+    assert.equal(run.status, 'failed');
+    assert.equal(run.failedNodeId, 'a');
+    assert.match(run.error ?? '', /limit of 20 tokens: it had used 30\. It is the MAX_RUN_TOKENS setting/);
+    assert.deepEqual(run.limits, {
+      maxTokens: 20,
+      maxCostUsd: 20,
+      source: { maxTokens: 'settings', maxCostUsd: 'settings' },
+    });
+    assert.equal(run.usage?.a?.total, 30);
+    assert.equal(run.usage?.b, undefined);
+  });
+});
+
+test('a run past MAX_RUN_COST_USD stops, counting billed spend across nodes', async () => {
+  await withSettings({ MAX_RUN_COST_USD: '0.001' }, async () => {
+    const dir = makeTempDir('leafi-exec-');
+    const config = new RuntimeConfig({ dataDir: dir });
+    const store = new RunStore(config);
+    const billed = {
+      ...completeOnce,
+      response_metadata: { usage: { prompt_tokens: 10, completion_tokens: 5, cost: 0.0006 } },
+    };
+    const node = (id: string): Record<string, string> => ({
+      id,
+      label: id.toUpperCase(),
+      provider: 'openrouter',
+      model: 'deepseek/deepseek-v4.1-flash',
+      prompt: 'answer',
+    });
+    const graph = new FlowService().loadPayload({
+      name: 'test',
+      nodes: [node('a'), node('b'), node('c')],
+      edges: [
+        { id: 'ab', source: 'a', target: 'b' },
+        { id: 'bc', source: 'b', target: 'c' },
+      ],
+    });
+    const run = store.createRun(graph, 'input', 'cli');
+    await new RunExecutor(config, store, fakeModels(billed, billed, billed), new EmailService(config)).execute(
+      graph,
+      run,
+      'input',
+      { save: false },
+    );
+
+    // A alone is under the limit; B takes the run to $0.0012.
+    assert.equal(run.status, 'failed');
+    assert.equal(run.failedNodeId, 'b');
+    assert.match(run.error ?? '', /cost limit of \$0\.0010: it had spent \$0\.0012\. It is the MAX_RUN_COST_USD setting/);
+    assert.equal(run.outputs.a, 'the answer');
+    assert.equal(run.usage?.c, undefined);
+  });
+});
+
+test("a flow's limits replace the settings, and a run's own limits replace the flow's", async () => {
+  const dir = makeTempDir('leafi-exec-');
+  const config = new RuntimeConfig({ dataDir: dir });
+  const store = new RunStore(config);
+  // 15 tokens a call, two calls: 30 in all.
+  const thinking = { content: 'thinking', usage_metadata: { input_tokens: 10, output_tokens: 5, total_tokens: 15 } };
+  const graph = new FlowService().loadPayload({
+    name: 'test',
+    limits: { maxTokens: 20 },
+    nodes: [{ id: 'a', label: 'A', provider: 'openai', model: 'gpt-4o-mini', prompt: 'answer' }],
+    edges: [],
+  });
+
+  const capped = store.createRun(graph, 'input', 'cli');
+  await new RunExecutor(config, store, fakeModels(thinking), new EmailService(config)).execute(graph, capped, 'input', {
+    save: false,
+  });
+  assert.equal(capped.status, 'failed');
+  assert.match(capped.error ?? '', /limit of 20 tokens: it had used 30\. It was set by the flow's limits\.maxTokens/);
+  assert.deepEqual(capped.limits?.source, { maxTokens: 'flow', maxCostUsd: 'settings' });
+
+  // The agent expects this run to be bigger and raises the limit for it alone.
+  const raised = store.createRun(graph, 'input', 'cli');
+  await new RunExecutor(config, store, fakeModels(thinking), new EmailService(config)).execute(graph, raised, 'input', {
+    save: false,
+    limits: { maxTokens: 1_000, maxCostUsd: 1 },
+  });
+  assert.equal(raised.status, 'completed');
+  assert.equal(raised.usage?.a?.total, 30);
+  assert.deepEqual(raised.limits, { maxTokens: 1_000, maxCostUsd: 1, source: { maxTokens: 'run', maxCostUsd: 'run' } });
+});
+
 test('a node that runs out of calls hands over a partial result, and its successor is told', async () => {
   const dir = makeTempDir('leafi-exec-');
   const config = new RuntimeConfig({ dataDir: dir });

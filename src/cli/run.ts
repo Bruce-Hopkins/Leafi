@@ -3,7 +3,8 @@ import { validateFlow } from '../app/flow-validation';
 import { renderFlow } from '../app/flow-renderer';
 import { PreflightError } from '../app/preflight';
 import type { FlowMinimum } from '../domain/flow-estimate';
-import type { Run, RunEvent } from '../domain/types';
+import { parsePositiveNumber } from '../config/runtime-config';
+import type { Run, RunEvent, RunLimits } from '../domain/types';
 import { toEnvelope } from '../runtime/run-events';
 import {
   assertFlags,
@@ -27,7 +28,20 @@ type EventMode = (typeof EVENT_MODES)[number];
 export async function runRun(parsed: ParsedArgs, context: CommandContext): Promise<ExitCode> {
   assertFlags(
     parsed,
-    ['graph', 'input', 'input-file', 'json', 'events', 'save', 'no-save', 'diagram', 'no-diagram', ...GLOBAL_FLAGS],
+    [
+      'graph',
+      'input',
+      'input-file',
+      'json',
+      'events',
+      'save',
+      'no-save',
+      'diagram',
+      'no-diagram',
+      'max-tokens',
+      'max-cost',
+      ...GLOBAL_FLAGS,
+    ],
   );
   assertNoPositionals(parsed);
 
@@ -36,6 +50,7 @@ export async function runRun(parsed: ParsedArgs, context: CommandContext): Promi
   const machineReadable = readBooleanFlag(parsed, 'json') || !process.stdout.isTTY;
   const eventMode = readEventMode(parsed);
   const save = readSaveFlag(parsed);
+  const limits = readRunLimits(parsed);
   const labels = new Map(graph.nodes.map((node) => [node.id, node.label]));
 
   const validation = validateFlow(graph, context.config);
@@ -63,6 +78,7 @@ export async function runRun(parsed: ParsedArgs, context: CommandContext): Promi
       save,
       source: 'cli',
       signal: controller.signal,
+      limits,
       onEvent: (event) => emitEvent(event, eventMode, labels),
     });
 
@@ -184,6 +200,7 @@ function emitResult(run: Run, machineReadable: boolean, minimum: FlowMinimum | u
       ...(run.pricesAsOf ? { pricesAsOf: run.pricesAsOf } : {}),
       ...(run.stoppedEarlyNodes ? { stoppedEarlyNodes: run.stoppedEarlyNodes } : {}),
       ...(run.jobs && run.jobs.length > 0 ? { jobs: run.jobs } : {}),
+      ...(run.limits ? { limits: run.limits } : {}),
       ...(minimum ? { minimum } : {}),
       ...(run.error ? { error: run.error } : {}),
       ...(run.failedNodeId ? { failedNodeId: run.failedNodeId } : {}),
@@ -222,6 +239,28 @@ function formatResult(run: {
     lines.push('', `error: ${run.error}`);
   }
   return lines.join('\n');
+}
+
+/** `--max-tokens` and `--max-cost`: this run's limits, ahead of the flow's and the settings'. */
+function readRunLimits(parsed: ParsedArgs): RunLimits | undefined {
+  const limits: RunLimits = {};
+  const tokens = readOptionalFlag(parsed, 'max-tokens');
+  if (tokens !== undefined) {
+    const value = parsePositiveNumber(tokens);
+    if (value === undefined || value < 1) {
+      throw new UsageError('--max-tokens must be a number of tokens, 1 or more (20000000, 20_000_000 or 2e7).');
+    }
+    limits.maxTokens = Math.floor(value);
+  }
+  const cost = readOptionalFlag(parsed, 'max-cost');
+  if (cost !== undefined) {
+    const value = parsePositiveNumber(cost);
+    if (value === undefined) {
+      throw new UsageError('--max-cost must be a number of dollars above 0, such as 5 or 2.50.');
+    }
+    limits.maxCostUsd = value;
+  }
+  return Object.keys(limits).length > 0 ? limits : undefined;
 }
 
 function readEventMode(parsed: ParsedArgs): EventMode {

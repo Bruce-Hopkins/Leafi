@@ -32,6 +32,12 @@ export interface AgentLoopOptions {
   signal: AbortSignal;
   /** Charges one step against the run-wide budget; throws when it is exhausted. */
   countStep(): void;
+  /**
+   * Charges one model call's tokens and price against the run-wide budget, once
+   * the call has returned and been recorded; throws when the run is over it.
+   * `undefined` is a call that reported no usage.
+   */
+  chargeCall?(call: CallRecord | undefined): void;
   /** Model calls the whole run has left after those already charged; absent means no run-wide limit. */
   runCallsLeft?(): number;
   onToolCall(record: ToolCallRecord): Promise<void>;
@@ -132,6 +138,8 @@ export async function runAgentLoop(options: AgentLoopOptions): Promise<AgentLoop
     const figures = meter.record(response);
     const thought = reasoningText(response);
     await options.onModelCall?.({ step, ...figures, ...(thought ? { reasoningText: thought } : {}) });
+    // After the event, so the run's log shows the call that crossed the limit.
+    options.chargeCall?.(figures);
 
     const spoken = messageText(response);
     if (spoken.length > 0) {

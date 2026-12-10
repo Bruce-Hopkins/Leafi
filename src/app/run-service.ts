@@ -1,5 +1,5 @@
 import type { RuntimeConfig } from '../config/runtime-config';
-import type { Graph, Run, RunSource } from '../domain/types';
+import type { Graph, Run, RunLimits, RunSource } from '../domain/types';
 import type { EmailService } from '../email/email-service';
 import type { RunEventListener } from '../runtime/run-events';
 import type { RunExecutor } from '../runtime/run-executor';
@@ -11,6 +11,8 @@ export interface StartRunOptions {
   source: RunSource;
   onEvent?: RunEventListener;
   signal?: AbortSignal;
+  /** This run's own token and dollar limits, ahead of the flow's and the settings'. */
+  limits?: RunLimits;
 }
 
 export interface StartedRun {
@@ -42,6 +44,7 @@ export class RunService {
         save: options.save,
         onEvent: options.onEvent,
         signal: options.signal,
+        limits: options.limits,
       })
       .then(() => run);
 

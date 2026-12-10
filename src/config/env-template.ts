@@ -58,6 +58,14 @@ LEAFI_EMAIL_IMAP_PORT=993
 # Run guardrails.
 MAX_NODE_ITERATIONS=25
 MAX_RUN_STEPS=200
+# Spending limits for one run, across every node: the run stops at the first
+# model call that takes it past either. These are the defaults; a flow's
+# "limits" and a run's --max-tokens / --max-cost replace them. Keep them well
+# above what a run needs: a flow uses far more tokens than its minimum suggests,
+# because every model call re-sends the conversation so far. Calls of a model
+# with no known price do not count toward the dollar limit.
+# MAX_RUN_TOKENS=20000000
+# MAX_RUN_COST_USD=20
 MAX_PARALLEL_NODES=4
 RUN_TIMEOUT_MS=1800000
 # How long a shell command runs (2 minutes by default); a node may ask for up

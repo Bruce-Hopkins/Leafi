@@ -62,3 +62,37 @@ test('time limits default to 2 minute commands, 10 minute asks, 30 minute jobs a
     }
   }
 });
+
+test('spending limits default high, and read large numbers the way a person writes them', () => {
+  const names = ['MAX_RUN_TOKENS', 'MAX_RUN_COST_USD'];
+  const previous = new Map(names.map((name) => [name, process.env[name]]));
+  const read = (): RuntimeConfig => new RuntimeConfig({ dataDir: '/tmp/graph-agents-runtime-config-test' });
+  for (const name of names) {
+    delete process.env[name];
+  }
+  try {
+    assert.equal(read().maxRunTokens, 20_000_000);
+    assert.equal(read().maxRunCostUsd, 20);
+
+    for (const written of ['5_000_000', '5,000,000', '5e6', '5000000']) {
+      process.env.MAX_RUN_TOKENS = written;
+      assert.equal(read().maxRunTokens, 5_000_000, written);
+    }
+    process.env.MAX_RUN_COST_USD = '$2.50';
+    assert.equal(read().maxRunCostUsd, 2.5);
+
+    // Nonsense keeps the default rather than stopping every run at its first call.
+    process.env.MAX_RUN_TOKENS = 'lots';
+    process.env.MAX_RUN_COST_USD = '0';
+    assert.equal(read().maxRunTokens, 20_000_000);
+    assert.equal(read().maxRunCostUsd, 20);
+  } finally {
+    for (const [name, value] of previous) {
+      if (value === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = value;
+      }
+    }
+  }
+});

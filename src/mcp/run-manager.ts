@@ -1,5 +1,5 @@
 import type { RunService } from '../app/run-service';
-import type { Graph, Run, RunEvent } from '../domain/types';
+import type { Graph, Run, RunEvent, RunLimits } from '../domain/types';
 import type { RunStore } from '../runtime/run-store';
 import type { McpContext } from './context';
 import { assertFlowAllowed, PolicyError, type AllowSetting } from './policy';
@@ -59,7 +59,7 @@ export class RunManager {
   ) {}
 
   /** `granted` holds the permissions the person allowed for this run only. */
-  async start(graph: Graph, input: string, granted?: ReadonlySet<AllowSetting>): Promise<Run> {
+  async start(graph: Graph, input: string, granted?: ReadonlySet<AllowSetting>, limits?: RunLimits): Promise<Run> {
     // The slot is taken before the first await: pre-flight can take seconds, and
     // every start_run that arrives meanwhile must see it as spent.
     const running = this.active.size + this.starting;
@@ -78,6 +78,7 @@ export class RunManager {
         save: true,
         source: 'mcp',
         signal: controller.signal,
+        limits,
         // Called after each event is written to the log, so a woken reader finds it there.
         onEvent: (event) => this.feed.publish(event),
       });

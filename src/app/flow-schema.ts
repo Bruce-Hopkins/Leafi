@@ -146,6 +146,16 @@ export const FLOW_SCHEMA = {
         },
       },
     },
+    limits: {
+      type: 'object',
+      additionalProperties: false,
+      description:
+        'Spending limits for every run of this flow, in place of the MAX_RUN_TOKENS (20,000,000) and MAX_RUN_COST_USD ($20) settings. A run stops at the first model call that takes it past either. A run\'s own --max-tokens/--max-cost (maxTokens/maxCostUsd on start_run) take precedence. Optional; leave a limit out to keep the setting. Set them generously: every model call re-sends the conversation so far, so a run uses many times its minimum, and validate warns (low-run-limit) when maxTokens is under 10x the minimum.',
+      properties: {
+        maxTokens: { type: 'integer', minimum: 1, description: 'Input and output tokens across every node.' },
+        maxCostUsd: { type: 'number', exclusiveMinimum: 0, description: 'Dollars across every priced model call.' },
+      },
+    },
     viewport: {
       type: 'object',
       description: 'Canvas view state. Unused by the CLI.',

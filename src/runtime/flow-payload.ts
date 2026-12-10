@@ -9,6 +9,7 @@ import {
   type GraphViewport,
   type OutputSchema,
   type ProviderId,
+  type RunLimits,
 } from '../domain/types';
 
 /** A flow document that is not structurally valid JSON for this schema. */
@@ -32,7 +33,34 @@ export function parseFlowPayload(body: unknown): GraphPayload {
     nodes: expectArray(record.nodes, 'nodes').map(parseNode),
     edges: expectArray(record.edges, 'edges').map(parseEdge),
     viewport: parseViewport(record.viewport),
+    ...optionalLimits(record.limits),
   };
+}
+
+/** The flow's own spending limits; an unknown key is a typo, not a draft, so it is named. */
+function optionalLimits(value: unknown): { limits?: RunLimits } {
+  if (value === undefined || value === null) {
+    return {};
+  }
+  const record = expectRecord(value, 'limits');
+  const unknown = Object.keys(record).filter((key) => key !== 'maxTokens' && key !== 'maxCostUsd');
+  if (unknown.length > 0) {
+    throw new FlowFormatError(`limits takes maxTokens and maxCostUsd, not: ${unknown.join(', ')}.`);
+  }
+  const limits: RunLimits = {};
+  if (record.maxTokens !== undefined && record.maxTokens !== null) {
+    if (typeof record.maxTokens !== 'number' || !Number.isInteger(record.maxTokens) || record.maxTokens < 1) {
+      throw new FlowFormatError('limits.maxTokens must be a whole number of tokens, 1 or more.');
+    }
+    limits.maxTokens = record.maxTokens;
+  }
+  if (record.maxCostUsd !== undefined && record.maxCostUsd !== null) {
+    if (typeof record.maxCostUsd !== 'number' || !Number.isFinite(record.maxCostUsd) || record.maxCostUsd <= 0) {
+      throw new FlowFormatError('limits.maxCostUsd must be a number of dollars above 0.');
+    }
+    limits.maxCostUsd = record.maxCostUsd;
+  }
+  return Object.keys(limits).length > 0 ? { limits } : {};
 }
 
 function parseNode(value: unknown, index: number): AgentNode {

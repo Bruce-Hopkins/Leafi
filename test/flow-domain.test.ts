@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { validateGraph } from '../src/domain/graph-validation';
-import { lintGraph } from '../src/domain/flow-lint';
+import { lintGraph, lintRunLimits } from '../src/domain/flow-lint';
+import { resolveRunLimits } from '../src/domain/run-limits';
 import { checkOutput } from '../src/domain/output-schema';
 import { parseFlowPayload } from '../src/runtime/flow-payload';
 import { EXAMPLE_FLOW } from '../src/cli/schema';
@@ -188,4 +189,60 @@ test('output schema violations are actionable', () => {
   assert.deepEqual(checkOutput({ mustNotContain: ['cannot'] }, 'I CANNOT do that'), [
     'the output must not contain "cannot"',
   ]);
+});
+
+test('a flow may set its own run limits, and a malformed one is named', () => {
+  const flow = (limits: unknown) => ({
+    limits,
+    nodes: [{ id: 'a', label: 'A', provider: 'openai', model: 'gpt-4o-mini', prompt: 'answer' }],
+    edges: [],
+  });
+  assert.deepEqual(parseFlowPayload(flow({ maxTokens: 5_000_000, maxCostUsd: 2.5 })).limits, {
+    maxTokens: 5_000_000,
+    maxCostUsd: 2.5,
+  });
+  assert.deepEqual(parseFlowPayload(flow({ maxCostUsd: 1 })).limits, { maxCostUsd: 1 });
+  assert.equal(parseFlowPayload(flow(undefined)).limits, undefined);
+  assert.equal('limits' in parseFlowPayload(flow({})), false);
+
+  assert.throws(() => parseFlowPayload(flow({ maxTokens: 1.5 })), /limits\.maxTokens must be a whole number/);
+  assert.throws(() => parseFlowPayload(flow({ maxTokens: '20000' })), /limits\.maxTokens/);
+  assert.throws(() => parseFlowPayload(flow({ maxCostUsd: 0 })), /limits\.maxCostUsd must be a number of dollars above 0/);
+  assert.throws(() => parseFlowPayload(flow({ maxCost: 5 })), /not: maxCost/);
+});
+
+test("run limits come from the run, then the flow, then the settings, each limit on its own", () => {
+  const defaults = { maxRunTokens: 20_000_000, maxRunCostUsd: 20 };
+  const graph = new FlowService().loadPayload({
+    limits: { maxTokens: 50_000_000 },
+    nodes: [{ id: 'a', label: 'A', provider: 'openai', model: 'gpt-4o-mini', prompt: 'answer' }],
+    edges: [],
+  });
+  assert.deepEqual(resolveRunLimits(defaults, graph), {
+    maxTokens: 50_000_000,
+    maxCostUsd: 20,
+    source: { maxTokens: 'flow', maxCostUsd: 'settings' },
+  });
+  assert.deepEqual(resolveRunLimits(defaults, graph, { maxTokens: 1_000, maxCostUsd: 3 }), {
+    maxTokens: 1_000,
+    maxCostUsd: 3,
+    source: { maxTokens: 'run', maxCostUsd: 'run' },
+  });
+});
+
+test('low-run-limit warns when a flow caps its tokens near its own minimum', () => {
+  const withLimit = (maxTokens?: number) =>
+    new FlowService().loadPayload({
+      ...(maxTokens !== undefined ? { limits: { maxTokens } } : {}),
+      nodes: [{ id: 'a', label: 'A', provider: 'openai', model: 'gpt-4o-mini', prompt: 'answer' }],
+      edges: [],
+    });
+  assert.deepEqual(lintRunLimits(withLimit(), 30_000), []);
+  assert.deepEqual(lintRunLimits(withLimit(300_000), 30_000), []);
+
+  const [warning] = lintRunLimits(withLimit(50_000), 30_000);
+  assert.equal(warning?.code, 'low-run-limit');
+  assert.match(warning?.message ?? '', /under 10x the 30,000 tokens/);
+  assert.match(warning?.hint ?? '', /Raise limits\.maxTokens to 600,000 or more/);
+  assert.match(lintRunLimits(withLimit(10_000), 30_000)[0]?.message ?? '', /below the 30,000 tokens/);
 });

@@ -67,6 +67,19 @@ test('unknown flag exits 3', () => {
   assert.equal(run(['validate', '--graph', '-', '--nope']).status, 3);
 });
 
+test('a malformed run limit is a usage error, before any provider is needed', () => {
+  const dir = tempDir();
+  const flow = path.join(dir, 'flow.json');
+  fs.writeFileSync(flow, run(['schema', 'example']).stdout);
+  const base = ['run', '--graph', flow, '--events', 'none', '--no-save', '--data-dir', dir];
+  const tokens = run([...base, '--max-tokens', 'lots']);
+  assert.equal(tokens.status, 3);
+  assert.match(tokens.stderr, /--max-tokens must be a number of tokens/);
+  const cost = run([...base, '--max-cost', '-1']);
+  assert.equal(cost.status, 3);
+  assert.match(cost.stderr, /--max-cost must be a number of dollars/);
+});
+
 test('a run without provider keys exits 4', () => {
   const dir = tempDir();
   const example = run(['schema', 'example']).stdout;

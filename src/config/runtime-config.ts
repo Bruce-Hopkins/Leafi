@@ -19,6 +19,10 @@ const UNRESOLVED_ENV_PLACEHOLDER = /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/;
 const DEFAULTS = {
   maxNodeIterations: 25,
   maxRunSteps: 200,
+  // A backstop, not a forecast: past real runs reached 3M tokens on cheap,
+  // cached models, and a flow's author routinely guesses far below what it uses.
+  maxRunTokens: 20_000_000,
+  maxRunCostUsd: 20,
   maxParallelNodes: 4,
   runTimeoutMs: 30 * 60 * 1000,
   bashTimeoutMs: 2 * 60 * 1000,
@@ -47,6 +51,10 @@ export class RuntimeConfig {
   readonly dataDir: string;
   readonly maxNodeIterations: number;
   readonly maxRunSteps: number;
+  /** Tokens (input and output, across every node) a run may use before it is stopped. */
+  readonly maxRunTokens: number;
+  /** Dollars a run may spend before it is stopped; calls that cannot be priced are not counted. */
+  readonly maxRunCostUsd: number;
   /** Agents allowed to run at once. 1 restores fully sequential execution. */
   readonly maxParallelNodes: number;
   readonly runTimeoutMs: number;
@@ -84,6 +92,8 @@ export class RuntimeConfig {
     this.dataDir = resolveDataDir(options.dataDir);
     this.maxNodeIterations = readInt('MAX_NODE_ITERATIONS', DEFAULTS.maxNodeIterations);
     this.maxRunSteps = readInt('MAX_RUN_STEPS', DEFAULTS.maxRunSteps);
+    this.maxRunTokens = Math.max(1, Math.floor(readPositiveNumber('MAX_RUN_TOKENS', DEFAULTS.maxRunTokens)));
+    this.maxRunCostUsd = readPositiveNumber('MAX_RUN_COST_USD', DEFAULTS.maxRunCostUsd);
     this.maxParallelNodes = readInt('MAX_PARALLEL_NODES', DEFAULTS.maxParallelNodes);
     this.runTimeoutMs = readInt('RUN_TIMEOUT_MS', DEFAULTS.runTimeoutMs);
     this.bashTimeoutMs = readInt('BASH_TIMEOUT_MS', DEFAULTS.bashTimeoutMs);
@@ -192,6 +202,26 @@ function readInt(name: string, fallback: number): number {
   }
   const parsed = Number.parseInt(raw, 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+/**
+ * A positive number, read the way a person writes a large one: `20_000_000`,
+ * `20,000,000`, `2e7` and `$2.50` all count, where readInt would take
+ * `20_000_000` as 20 and stop every run at its first call.
+ */
+function readPositiveNumber(name: string, fallback: number): number {
+  const raw = readEnv(name);
+  return (raw === undefined ? undefined : parsePositiveNumber(raw)) ?? fallback;
+}
+
+/** `20_000_000`, `20,000,000`, `2e7` or `$2.50` as a number; undefined unless it is positive and finite. */
+export function parsePositiveNumber(raw: string): number | undefined {
+  const cleaned = raw.trim().replace(/^\$/, '').replace(/[_,]/g, '');
+  if (cleaned.length === 0) {
+    return undefined;
+  }
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 }
 
 /** Only an explicit yes turns a switch on: junk and `${VAR}` placeholders read as off. */
