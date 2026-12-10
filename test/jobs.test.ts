@@ -38,6 +38,19 @@ function alive(pid: number): boolean {
   }
 }
 
+/**
+ * Waits for a killed process to disappear. A signal is delivered at once, but the
+ * kernel reaps it on its own schedule, so a fixed pause makes the check depend on
+ * how loaded the machine is rather than on whether the kill happened.
+ */
+async function waitForDeath(pid: number, timeoutMs = 5000): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (alive(pid) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  return !alive(pid);
+}
+
 const bashNode: AgentNode = {
   id: 'n',
   label: 'Scrape',
@@ -96,12 +109,21 @@ test('a job still running at its deadline is killed with everything it started',
   const { toolkit, registry, workspace } = await jobToolkit();
   t.after(() => registry.stopAll('test over'));
 
-  await toolkit.execute('run_bash', { command: 'sleep 60 & echo $! > child.pid; sleep 60', background: true, timeoutSeconds: 0.5 });
-  const waited = await toolkit.execute('wait_job', {});
+  // The deadline must land after the shell has started its child, or the kill can beat the
+  // fork. Six seconds leaves room for a loaded machine to start the shell inside it.
+  await toolkit.execute('run_bash', { command: 'sleep 60 & echo $! > child.pid; sleep 60', background: true, timeoutSeconds: 6 });
+  const pidFile = path.join(workspace.root, 'child.pid');
+  for (let attempt = 0; attempt < 150 && !fs.existsSync(pidFile); attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  const pid = Number(fs.readFileSync(pidFile, 'utf8').trim());
+  assert.equal(alive(pid), true, 'the job\'s child is running when the deadline arrives');
+
+  // Ask for a wait a little longer than the deadline: a wait that ends exactly at it can
+  // observe the job a millisecond before its own timer does and report it still running.
+  const waited = await toolkit.execute('wait_job', { seconds: 10 });
   assert.match(waited, /timed out after/);
-  const pid = Number(fs.readFileSync(path.join(workspace.root, 'child.pid'), 'utf8').trim());
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  assert.equal(alive(pid), false, 'the job\'s own background child must be killed too');
+  assert.equal(await waitForDeath(pid), true, 'the job\'s own background child must be killed too');
 });
 
 test('wait_job stops at the seconds asked for and says the jobs still run', { skip: !POSIX }, async (t) => {
@@ -131,8 +153,7 @@ test('a foreground command that leaves a process running hands it over as a job'
   assert.equal(alive(pid), true);
   assert.equal(registry.get('job-1')?.adopted, true);
   await toolkit.execute('stop_job', { id: 'job-1' });
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  assert.equal(alive(pid), false);
+  assert.equal(await waitForDeath(pid), true);
 });
 
 test('a node can only touch the jobs it holds', { skip: !POSIX }, async () => {

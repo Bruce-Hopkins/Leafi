@@ -1,3 +1,4 @@
+import type { ResumeOptions, ResumeService } from '../app/resume-service';
 import type { RunService } from '../app/run-service';
 import type { Graph, Run, RunEvent } from '../domain/types';
 import type { RunStore } from '../runtime/run-store';
@@ -54,33 +55,58 @@ export class RunManager {
 
   constructor(
     private readonly runs: RunService,
+    private readonly resumes: ResumeService,
     private readonly store: RunStore,
     private readonly policy: McpContext['policy'],
   ) {}
 
   /** `granted` holds the permissions the person allowed for this run only. */
   async start(graph: Graph, input: string, granted?: ReadonlySet<AllowSetting>): Promise<Run> {
-    // The slot is taken before the first await: pre-flight can take seconds, and
-    // every start_run that arrives meanwhile must see it as spent.
-    const running = this.active.size + this.starting;
-    if (running >= this.policy.maxConcurrentRuns) {
-      throw new PolicyError(
-        `The MCP server is already running ${running} flow(s); its limit is ${this.policy.maxConcurrentRuns}.`,
-      );
-    }
-    assertFlowAllowed(graph, this.policy, granted);
-    this.starting += 1;
-
-    const controller = new AbortController();
-    let started: Awaited<ReturnType<RunService['start']>>;
-    try {
-      started = await this.runs.start(graph, input, {
+    return this.launch(async (controller) => {
+      assertFlowAllowed(graph, this.policy, granted);
+      return this.runs.start(graph, input, {
         save: true,
         source: 'mcp',
         signal: controller.signal,
         // Called after each event is written to the log, so a woken reader finds it there.
         onEvent: (event) => this.feed.publish(event),
       });
+    });
+  }
+
+  /**
+   * Continues a saved run. There is no `force`: when another process holds the
+   * run the resume is refused and points at `cancel_run`, so an agent cannot
+   * spend twice by accident.
+   */
+  async resume(runId: string, options: ResumeOptions, granted?: ReadonlySet<AllowSetting>): Promise<Run> {
+    return this.launch(async (controller) => {
+      const preview = await this.resumes.preview(runId, options);
+      assertFlowAllowed(preview.graph, this.policy, granted);
+      return this.resumes.resume(runId, {
+        ...options,
+        force: false,
+        source: 'mcp',
+        signal: controller.signal,
+        onEvent: (event) => this.feed.publish(event),
+      });
+    });
+  }
+
+  /** Takes a run slot before the first await, so every start and resume that arrives meanwhile sees it as spent. */
+  private async launch(work: (controller: AbortController) => Promise<Awaited<ReturnType<RunService['start']>>>): Promise<Run> {
+    const running = this.active.size + this.starting;
+    if (running >= this.policy.maxConcurrentRuns) {
+      throw new PolicyError(
+        `The MCP server is already running ${running} flow(s); its limit is ${this.policy.maxConcurrentRuns}.`,
+      );
+    }
+    this.starting += 1;
+
+    const controller = new AbortController();
+    let started: Awaited<ReturnType<RunService['start']>>;
+    try {
+      started = await work(controller);
     } finally {
       this.starting -= 1;
     }
@@ -107,8 +133,8 @@ export class RunManager {
 
   async list(limit: number): Promise<Run[]> {
     const stored = await this.runs.listRuns();
-    // A run left `running` by a dead process is not this process's run.
-    const visible = stored.filter((run) => run.status !== 'running' || this.active.has(run.id));
+    // A run left `running` by a dead process stays visible: it is stale, and it can be resumed.
+    const visible = [...stored];
     for (const active of this.active.values()) {
       if (!visible.some((run) => run.id === active.run.id)) {
         visible.push(active.run);

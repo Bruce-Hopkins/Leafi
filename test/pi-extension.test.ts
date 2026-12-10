@@ -25,13 +25,20 @@ test.after(() => {
   for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-/** PIDs of leafi servers started from this package's bundle. */
+/**
+ * PIDs of the leafi servers this test process started from the package's bundle.
+ * Scoped to our own children: a server another Pi session is running from the same
+ * bundle is not this test's, and counting it made a green suite depend on what the
+ * person had open.
+ */
 function serverPids(): number[] {
-  const out = execFileSync("ps", ["-eo", "pid=,args="], { encoding: "utf8" });
+  const out = execFileSync("ps", ["-eo", "pid=,ppid=,args="], { encoding: "utf8" });
   return out
     .split("\n")
+    .map((line) => line.trim())
     .filter((line) => line.includes(serverBundle) && line.includes("--transport"))
-    .map((line) => Number.parseInt(line.trim(), 10));
+    .filter((line) => Number.parseInt(line.split(/\s+/)[1] ?? "", 10) === process.pid)
+    .map((line) => Number.parseInt(line, 10));
 }
 
 interface FakeTool {
@@ -132,10 +139,11 @@ test("loading registers every tool with a unique leafi_ name and starts nothing"
   const { pi, restore } = await loadExtension(cleanEnv(makeTempDir("leafi-pi-home-")));
   try {
     const names = [...pi.tools.keys()];
-    assert.equal(names.length, 13);
+    assert.equal(names.length, 14);
     assert.ok(names.every((name) => name.startsWith("leafi_")));
     assert.ok(names.includes("leafi_wait_run"));
     assert.ok(names.includes("leafi_start_run"));
+    assert.ok(names.includes("leafi_resume_run"));
     assert.ok(pi.commands.has("leafi"));
     assert.ok(pi.handlers.has("session_shutdown"));
     assert.deepEqual(serverPids(), before, "a server was started while loading");

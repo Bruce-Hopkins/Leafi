@@ -105,6 +105,29 @@ export class JobRegistry {
     return tracked ? { ...tracked.record } : undefined;
   }
 
+  /**
+   * Puts an earlier attempt's jobs on the books, already ended, so a resumed
+   * node sees them as stopped and can still read their logs. Nothing is
+   * reattached and no process is touched.
+   */
+  restore(records: readonly JobRecord[]): void {
+    for (const record of records) {
+      if (this.jobs.has(record.id)) {
+        continue;
+      }
+      const tracked: Tracked = {
+        record: { ...record },
+        ended: Promise.resolve(),
+        finish: () => undefined,
+      };
+      this.jobs.set(record.id, tracked);
+      const counter = Number.parseInt(record.id.replace(/^job-/, ''), 10);
+      if (Number.isFinite(counter)) {
+        this.counter = Math.max(this.counter, counter);
+      }
+    }
+  }
+
   records(): JobRecord[] {
     return [...this.jobs.values()].map((tracked) => ({ ...tracked.record }));
   }

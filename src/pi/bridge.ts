@@ -99,7 +99,8 @@ export class Bridge<Context> {
     try {
       const result = await client.callTool({ name, arguments: args }, undefined, {
         signal: options.signal,
-        timeout: options.timeoutMs ?? (name === 'start_run' ? START_RUN_TIMEOUT_MS : CALL_TIMEOUT_MS),
+        // A resume runs the same pre-flight as a start: a mailbox login and an MCP launcher check.
+        timeout: options.timeoutMs ?? (name === 'start_run' || name === 'resume_run' ? START_RUN_TIMEOUT_MS : CALL_TIMEOUT_MS),
         ...(options.onProgress ? { onprogress: options.onProgress, resetTimeoutOnProgress: true } : {}),
       });
       return result as CallToolResult;
@@ -178,6 +179,9 @@ export class Bridge<Context> {
       { capabilities: { elicitation: { form: {} }, experimental: { [RUN_EVENTS_CAPABILITY]: {} } } },
     );
     client.setNotificationHandler(RunNotificationSchema, (notification) => {
+      // SAFETY: RunNotificationSchema accepts any params object for this method, so the
+      // only claim made here is that the server sends the shape `RunNotificationParams`
+      // describes; `RunWatcher.handle` reads the kind and ignores what it does not know.
       this.options.onRunNotification?.(notification.params as unknown as RunNotificationParams);
     });
     client.setRequestHandler(ElicitRequestSchema, async (request) => {

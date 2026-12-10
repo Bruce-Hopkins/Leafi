@@ -63,6 +63,41 @@ Before designing a flow, call `leafi_list_flows`: the user may already have one 
 the task. Run a saved flow again with `leafi_start_run` and `flowPath`; `leafi_get_flow`
 returns its document when it needs changing.
 
+## Continuing a run that stopped
+
+A saved run can be continued where it stopped. It is a new run that points back
+at the old one (`resumedFrom`), so the failed attempt keeps its own log, outputs
+and cost, and only the nodes that did not finish run again.
+
+1. `leafi_wait_run` returns, and the run's status is `failed` or `cancelled`.
+2. `leafi_get_run` says `resumable: true` and `progress.lastNodeId` names the node
+   that stopped; `progress.settled` and `progress.pending` say what is kept.
+3. Tell the person: this node failed with this error; continuing from it (and
+   everything after it) or retrying just that node are both possible, and only
+   the unsettled nodes cost money. Wait for their agreement.
+4. `leafi_resume_run` with `{ runId, fromNodeId?, onlyNodeId? }` starts the new
+   attempt. The flow comes from the copy saved with the run, so there is no flow
+   argument.
+5. `leafi_wait_run` on the new run id, then paste `personOutput` in full.
+6. If the new attempt fails too, it is itself resumable: repeat from step 1.
+
+`onlyNodeId` completes that one node and stops, so the nodes after it never run
+and `personOutput` may be absent. `fromNodeId` re-runs that node and everything
+after it. Continuing a run that finished normally with `fromNodeId` is how a
+person tries a different ending without paying for the whole flow twice.
+
+- A node that runs again starts a fresh conversation with the input it had the
+  first time. Never tell the person it "picked up where the node was".
+- Quote cost honestly: `leafi_get_run` reports the new attempt's cost, and the kept
+  attempt's cost stays on the old run. Add the chain rather than presenting the
+  last attempt as the whole price.
+- There is no `force` here. While another process is running the run,
+  `leafi_resume_run` refuses and points at `leafi_cancel_run`.
+- `leafi_list_runs` marks each run `resumable`, and marks one left `running` by a dead
+  process as `stale`: it can be resumed, and resuming takes it over.
+- A resume cannot pick up an edited prompt. If the flow itself was wrong, fix the
+  flow and start a new run.
+
 If a flow needs a permission that is turned off (`bash`, `email_read` and
 `mcp` are off by default), `leafi_start_run` asks the user for it directly in a
 dialog. If they decline, or Pi has no UI (`-p` mode), the error names the permission:

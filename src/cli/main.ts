@@ -1,5 +1,6 @@
 import { FlowService, FlowError } from '../app/flow-service';
 import { PreflightError } from '../app/preflight';
+import { ResumeService } from '../app/resume-service';
 import { RunService } from '../app/run-service';
 import { disableImplicitTracing, loadEnvironment } from '../config/env';
 import { RuntimeConfig } from '../config/runtime-config';
@@ -23,6 +24,7 @@ import type { CommandContext } from './context';
 import { runGraph } from './graph';
 import { runInit } from './init';
 import { runProviders } from './providers';
+import { runResume } from './resume';
 import { runRun } from './run';
 import { runRuns } from './runs';
 import { runSchema } from './schema';
@@ -34,7 +36,7 @@ import { runValidate } from './validate';
  * CLI, so the one downloaded file is also the leafi command;
  * init and settings stay the server's own.
  */
-export const FLOW_COMMANDS = ['validate', 'schema', 'run', 'graph', 'providers', 'runs'] as const;
+export const FLOW_COMMANDS = ['validate', 'schema', 'run', 'resume', 'graph', 'providers', 'runs'] as const;
 
 /** Runs the CLI on these arguments and sets process.exitCode; it never throws. */
 export async function runCli(argv: string[]): Promise<void> {
@@ -85,6 +87,8 @@ async function dispatch(parsed: ParsedArgs): Promise<ExitCode> {
       return runSchema(parsed);
     case 'run':
       return runRun(parsed, context);
+    case 'resume':
+      return runResume(parsed, context);
     case 'graph':
       return runGraph(parsed, context);
     case 'providers':
@@ -111,6 +115,7 @@ function buildContext(parsed: ParsedArgs): CommandContext {
     config,
     flows: new FlowService(),
     runs: new RunService(config, store, executor, email),
+    resumes: new ResumeService(config, store, executor, email),
     store,
     providers: new ProviderService(config),
   };

@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { Agent, fetch } from 'undici';
+import type { ResumeService } from '../src/app/resume-service';
 import type { RunService, StartedRun } from '../src/app/run-service';
 import { disableImplicitTracing, loadEnvironment, TRACING_OPT_IN } from '../src/config/env';
 import { DEFAULT_MCP_COMMAND, RuntimeConfig } from '../src/config/runtime-config';
@@ -349,7 +350,7 @@ const EMPTY_GRAPH = { id: 'g', name: 'g', nodes: [], edges: [] } as unknown as G
 
 test('simultaneous start_run calls cannot exceed the concurrent-run limit', async () => {
   const started = { count: 0 };
-  const manager = new RunManager(slowRuns(started), {} as RunStore, POLICY);
+  const manager = new RunManager(slowRuns(started), {} as ResumeService, {} as RunStore, POLICY);
   const results = await Promise.allSettled([1, 2, 3, 4].map(() => manager.start(EMPTY_GRAPH, '')));
   assert.equal(results.filter((result) => result.status === 'fulfilled').length, 2);
   assert.equal(results.filter((result) => result.status === 'rejected').length, 2);
@@ -358,7 +359,7 @@ test('simultaneous start_run calls cannot exceed the concurrent-run limit', asyn
 
 test('a start that fails releases its slot', async () => {
   const started = { count: 0 };
-  const failing = new RunManager(slowRuns(started, true), {} as RunStore, POLICY);
+  const failing = new RunManager(slowRuns(started, true), {} as ResumeService, {} as RunStore, POLICY);
   for (let attempt = 0; attempt < 3; attempt += 1) {
     await assert.rejects(failing.start(EMPTY_GRAPH, ''), /preflight failed/);
   }

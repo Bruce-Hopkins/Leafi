@@ -198,6 +198,29 @@ export interface Run {
   stoppedEarlyNodes?: string[];
   /** Every background job the run started, as each one ended (or stood when the run ended). */
   jobs?: RunJob[];
+  /**
+   * The run this one continued. A resume is always a new run, so the earlier
+   * attempt keeps its own log, outputs and cost, and a chain of attempts reads
+   * honestly.
+   */
+  resumedFrom?: string;
+  /** How this resume was scoped. Absent on a run that was not resumed. */
+  resume?: RunResumeScope;
+  /**
+   * A resume scoped to one node ends after it: the nodes after it never ran, so
+   * the run has no final result from them.
+   */
+  stoppedAfterNodeId?: string;
+}
+
+/** What a resume was asked to re-run. */
+export interface RunResumeScope {
+  /** This node and every node after it ran again. */
+  fromNodeId?: string;
+  /** Only this node ran again, and the run ended there. */
+  onlyNodeId?: string;
+  /** The new attempt started with an empty workspace instead of the earlier one. */
+  freshWorkspace?: boolean;
 }
 
 export type JobStatus = 'running' | 'exited' | 'stopped' | 'timed out';
@@ -237,6 +260,7 @@ export type RunEventType =
   | 'node_skipped'
   | 'node_failed'
   | 'edge_taken'
+  | 'run_resumed'
   | 'run_completed'
   | 'run_failed'
   | 'run_cancelled';

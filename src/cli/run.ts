@@ -22,7 +22,7 @@ import type { CommandContext } from './context';
 import { FlowError } from '../app/flow-service';
 
 const EVENT_MODES = ['ndjson', 'pretty', 'none'] as const;
-type EventMode = (typeof EVENT_MODES)[number];
+export type EventMode = (typeof EVENT_MODES)[number];
 
 export async function runRun(parsed: ParsedArgs, context: CommandContext): Promise<ExitCode> {
   assertFlags(
@@ -81,7 +81,7 @@ export async function runRun(parsed: ParsedArgs, context: CommandContext): Promi
   }
 }
 
-function shouldDrawDiagram(parsed: ParsedArgs, mode: EventMode): boolean {
+export function shouldDrawDiagram(parsed: ParsedArgs, mode: EventMode): boolean {
   if (readBooleanFlag(parsed, 'no-diagram')) {
     return false;
   }
@@ -91,7 +91,7 @@ function shouldDrawDiagram(parsed: ParsedArgs, mode: EventMode): boolean {
   return mode === 'pretty';
 }
 
-function emitEvent(event: RunEvent, mode: EventMode, labels: Map<string, string>): void {
+export function emitEvent(event: RunEvent, mode: EventMode, labels: Map<string, string>): void {
   if (mode === 'none') {
     return;
   }
@@ -165,7 +165,7 @@ function indent(text: string): string {
     .join('\n');
 }
 
-function emitResult(run: Run, machineReadable: boolean, minimum: FlowMinimum | undefined): void {
+export function emitResult(run: Run, machineReadable: boolean, minimum: FlowMinimum | undefined): void {
   const result = {
     type: 'result',
     run: {
@@ -176,6 +176,9 @@ function emitResult(run: Run, machineReadable: boolean, minimum: FlowMinimum | u
       status: run.status,
       outputs: run.outputs,
       ...(run.personOutput ? { personOutput: run.personOutput } : {}),
+      ...(run.resumedFrom ? { resumedFrom: run.resumedFrom } : {}),
+      ...(run.resume ? { resume: run.resume } : {}),
+      ...(run.stoppedAfterNodeId ? { stoppedAfterNodeId: run.stoppedAfterNodeId } : {}),
       startedAt: run.startedAt,
       finishedAt: run.finishedAt,
       ...(run.usage ? { usage: run.usage } : {}),
@@ -203,8 +206,16 @@ function formatResult(run: {
   personOutput?: { nodeId: string; output: string };
   error?: string;
   stoppedEarlyNodes?: string[];
+  resumedFrom?: string;
+  stoppedAfterNodeId?: string;
 }): string {
   const lines = [`Run ${run.status}.`];
+  if (run.resumedFrom) {
+    lines.push(`Continued from run ${run.resumedFrom}.`);
+  }
+  if (run.stoppedAfterNodeId) {
+    lines.push(`Stopped after "${run.stoppedAfterNodeId}": the nodes after it did not run.`);
+  }
   if (run.stoppedEarlyNodes) {
     lines.push(`Partial: ${run.stoppedEarlyNodes.join(', ')} ran out of model calls and handed over what they had.`);
   }
@@ -224,7 +235,7 @@ function formatResult(run: {
   return lines.join('\n');
 }
 
-function readEventMode(parsed: ParsedArgs): EventMode {
+export function readEventMode(parsed: ParsedArgs): EventMode {
   const mode = readOptionalFlag(parsed, 'events') ?? (process.stdout.isTTY ? 'pretty' : 'ndjson');
   if (!(EVENT_MODES as readonly string[]).includes(mode)) {
     throw new UsageError(`--events must be one of: ${EVENT_MODES.join(', ')}.`);

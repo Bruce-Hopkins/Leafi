@@ -33,6 +33,10 @@ const FLAGS: Record<string, FlagSpec> = {
   'no-save': { takesValue: false, description: 'Do not persist run metadata or events.' },
   diagram: { takesValue: false, description: 'Print the flow diagram before running.' },
   'no-diagram': { takesValue: false, description: 'Do not print the flow diagram before running.' },
+  from: { takesValue: true, description: 'resume: run this node and everything after it again.' },
+  only: { takesValue: true, description: 'resume: run this node again and nothing after it.' },
+  'fresh-workspace': { takesValue: false, description: 'resume: start the new attempt with an empty workspace.' },
+  force: { takesValue: false, description: 'resume: continue a run another process is still working on.' },
   help: { takesValue: false, description: 'Show help for a command.' },
   version: { takesValue: false, description: 'Print the version and exit.' },
   provider: { takesValue: true, description: 'init: openai | anthropic | google | openrouter.' },
@@ -173,9 +177,12 @@ Commands:
                               --strict makes design warnings exit 2 too.
   schema [example]            Print the flow JSON Schema, or a runnable example.
   run --graph <path|->        Execute a flow and wait for the result.
+  resume <run-id> [--from <node>] [--only <node>]
+                              Continue a run where it stopped, running again
+                              only the nodes that did not finish.
   graph --graph <path|->      Print the flow as ASCII, Mermaid or DOT.
   providers                   List configured providers and their models.
-  runs [list|show <id>]       Inspect persisted runs.`;
+  runs [list|show <id>]       Inspect persisted runs, and which can be resumed.`;
 
 const EXIT_CODES = `Exit codes:
   0  success        Run reached "completed".
@@ -310,10 +317,43 @@ Draws the flow. The ascii format is the default and fits a terminal.\n`;
 
 Lists the providers whose API key is configured, with the models each offers.
 The list is fetched live and falls back to the static catalog.\n`;
+    case 'resume':
+      return `leafi resume <run-id> [--from <node>|--only <node>] [--fresh-workspace] [--force]
+                    [--json] [--events <ndjson|none|pretty>] [--diagram|--no-diagram]
+
+Continues a run where it stopped, as a new run that points back at the old one
+(resumedFrom). Only the nodes that did not finish run again and cost money;
+finished work is kept, including what earlier nodes downloaded or wrote.
+
+A node that runs again starts a fresh conversation with the input it had the
+first time. Its old output is removed when it starts, and what it spends adds to
+what it spent before. The workspace is the earlier run's, unless --fresh-workspace.
+
+  (no flag)          continue from the first unfinished node
+  --from <node>      run this node and everything after it again
+  --only <node>      run this node again, and stop; the nodes after it do not run
+
+Flags:
+  --from <node>           Node id to run again with its successors.
+  --only <node>           Node id to run again on its own.
+  --fresh-workspace       Start with an empty workspace instead of the earlier one.
+  --force                 Continue even though another process is working on the run.
+  --json                  Force machine-readable output (implied off a TTY).
+  --events <mode>         ndjson (default off a TTY) | pretty (default on a TTY) | none.
+  --diagram / --no-diagram  Print the flow diagram before running.
+  --help                  Show this help.
+
+A run made with --no-save has no record and cannot be resumed. Resuming a
+finished run with no --from does nothing and says so.
+
+${EXIT_CODES}\n\n${OUTPUT_CONTRACT}\n\n${RUNTIME}\n\n${providerCatalogText()}\n`;
     case 'runs':
       return `leafi runs [list|show <id>]
 
-Lists persisted runs, or prints one run's metadata and events.\n`;
+Lists persisted runs, or prints one run's metadata and events. Each run says
+whether it can be resumed, and a run left running by a dead process is marked
+stale. "runs show" also says which node was last, what is settled and what is
+still pending.\n`;
     default:
       return globalHelp();
   }

@@ -302,7 +302,7 @@ test("bundle runs the CLI's flow commands, so it is also the leafi command", {
   // The server's own entry points are unchanged.
   const help = cli(["--help"]);
   assert.equal(help.status, 0);
-  assert.match(help.stdout, /leafi <validate\|schema\|graph\|run\|runs\|providers>/);
+  assert.match(help.stdout, /leafi <validate\|schema\|graph\|run\|resume\|runs\|providers>/);
   assert.match(help.stdout, /leafi init/);
   assert.equal(cli(["--version"]).stdout.trim(), JSON.parse(fs.readFileSync("package.json", "utf8")).version);
 });

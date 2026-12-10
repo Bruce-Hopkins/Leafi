@@ -3,6 +3,7 @@ import { FlowError } from '../app/flow-service';
 import { PreflightError } from '../app/preflight';
 import { UsageError } from '../app/usage-error';
 import { FlowFormatError } from '../runtime/flow-payload';
+import { ResumeError } from '../runtime/resume-plan';
 import type { McpContext } from './context';
 import { PolicyError } from './policy';
 
@@ -15,6 +16,10 @@ export async function withToolErrors(
     return await operation();
   } catch (error) {
     if (error instanceof FlowError || error instanceof FlowFormatError || error instanceof UsageError) {
+      return context.results.error(error.message);
+    }
+    // A refused resume names the reason and what to do next: cancel it, or resume a different run.
+    if (error instanceof ResumeError) {
       return context.results.error(error.message);
     }
     if (error instanceof PreflightError || error instanceof PolicyError) {
